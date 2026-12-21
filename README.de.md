@@ -6,7 +6,7 @@ SkillManager ist eine Desktop-App für macOS und Windows (Linux funktioniert auc
 
 [English version](README.md)
 
-![Übersicht mit Sicherheitsurteilen](docs/screenshots/overview.png)
+![SkillManager prüft zehn Skills mit SkillSpector, filtert den riskanten heraus, zeigt seine Funde und durchsucht die Skill-Texte](docs/demo.gif)
 
 ## Funktionen
 
@@ -37,7 +37,33 @@ Lade das Installationsprogramm für dein System von der [Releases-Seite](https:/
 - **Windows:** `SkillManager-<version>-win-x64-setup.exe` (Installer) oder `-portable.exe` (ohne Installation).
 - **Linux:** `SkillManager-<version>-linux-x86_64.AppImage`.
 
-Die Builds sind noch nicht signiert. Unter macOS öffnest du die App beim ersten Mal mit Rechtsklick → *Öffnen*. Unter Windows fragt SmartScreen eventuell nach; bestätige mit *Weitere Informationen* → *Trotzdem ausführen*.
+### Die App zum ersten Mal öffnen
+
+Die Builds sind noch nicht signiert, deshalb warnen macOS und Windows beim ersten Start. Die Warnung betrifft die fehlende Signatur, nicht etwas, das in der App gefunden wurde. Lade SkillManager nur von der Releases-Seite oben herunter.
+
+**macOS 15 (Sequoia) und neuer**
+
+1. Ziehe SkillManager in den Ordner "Programme" und öffne die App. macOS meldet, dass es die App nicht auf Schadsoftware prüfen konnte; klicke auf *Fertig*.
+2. Öffne *Systemeinstellungen* → *Datenschutz & Sicherheit* und scrolle nach unten zu *Sicherheit*.
+3. Klicke neben "SkillManager wurde blockiert, um deinen Mac zu schützen" auf *Dennoch öffnen* und bestätige mit deinem Passwort oder Touch ID.
+4. Klicke noch einmal auf *Dennoch öffnen*. Danach startet die App ganz normal.
+
+**macOS 14 (Sonoma) und älter:** Klicke im Ordner "Programme" mit der rechten Maustaste (oder mit gedrückter Ctrl-Taste) auf SkillManager, wähle *Öffnen* und bestätige mit *Öffnen*.
+
+Meldet macOS, die App "ist beschädigt und kann nicht geöffnet werden", liegt das ebenfalls an der fehlenden Signatur. Führe dann im Terminal diesen Befehl aus und öffne die App erneut:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/SkillManager.app
+```
+
+Der Befehl entfernt die Markierung "aus dem Internet geladen" von der App, sodass Gatekeeper sie nicht mehr blockiert.
+
+**Windows**
+
+1. Warnt dein Browser, dass die Datei nicht häufig heruntergeladen wird, behalte sie. In Edge: *...* → *Beibehalten* → *Mehr anzeigen* → *Trotzdem beibehalten*.
+2. Zeigt SmartScreen "Der Computer wurde durch Windows geschützt", klicke auf *Weitere Informationen* und dann auf *Trotzdem ausführen*. Das ist für jede heruntergeladene Datei einmal nötig.
+
+**Linux:** Mache das AppImage ausführbar (`chmod +x SkillManager-*.AppImage` oder in den Dateieigenschaften) und starte es.
 
 ## SkillSpector einrichten
 
@@ -83,7 +109,7 @@ Danach in SkillManager auf *Erneut prüfen* klicken.
 
 ## Entwicklung
 
-Du brauchst Node.js 22.12 oder neuer.
+Fehlerberichte, fehlende Agents, Übersetzungen und Pull Requests sind willkommen; wie das geht, steht in [CONTRIBUTING.de.md](CONTRIBUTING.de.md). Du brauchst Node.js 22.12 oder neuer.
 
 ```bash
 npm install
