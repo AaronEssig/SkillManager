@@ -39,7 +39,18 @@ export function buildScanEnv(
   return env
 }
 
-/** Command-line arguments for one scan. The target comes after "--". */
-export function scanArgs(target: string, mode: SkillspectorSettings['mode']): string[] {
-  return ['scan', '--format', 'json', ...(mode === 'static' ? ['--no-llm'] : []), '--', target]
+/**
+ * Command-line arguments for one scan. The target comes after "--". With a
+ * baseline, the findings it drops are still listed ("suppressed").
+ */
+export function scanArgs(target: string, mode: SkillspectorSettings['mode'], baseline?: string): string[] {
+  return [
+    'scan',
+    '--format',
+    'json',
+    ...(mode === 'static' ? ['--no-llm'] : []),
+    ...(baseline ? ['--baseline', baseline, '--show-suppressed'] : []),
+    '--',
+    target
+  ]
 }

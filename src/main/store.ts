@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { normalizeSettings } from '@shared/settings'
-import type { ScanResult, Settings } from '@shared/types'
+import type { FileReview, ScanResult, Settings } from '@shared/types'
 
 /** Writes a file atomically (temp file + rename) with private permissions. */
 export async function writeFileAtomic(file: string, data: string): Promise<void> {
@@ -130,5 +130,46 @@ export class ResultsStore {
     } catch {
       // disk full or similar: keep results in memory
     }
+  }
+}
+
+const SHA256 = /^[a-f0-9]{64}$/
+
+/**
+ * Files the user marked as reviewed (reviews.json), keyed by the SHA-256 of
+ * their content. A changed file has another hash, so its mark no longer applies.
+ */
+export class ReviewsStore {
+  private reviews: Record<string, FileReview> | undefined
+
+  constructor(private readonly file: string) {}
+
+  async load(): Promise<Record<string, FileReview>> {
+    if (!this.reviews) {
+      const raw = await readJson(this.file)
+      const files = raw && typeof raw === 'object' && 'files' in raw ? (raw as { files: unknown }).files : undefined
+      const out: Record<string, FileReview> = {}
+      if (files && typeof files === 'object' && !Array.isArray(files)) {
+        for (const [hash, r] of Object.entries(files as Record<string, Partial<FileReview>>)) {
+          if (!SHA256.test(hash) || !r || typeof r !== 'object') continue
+          out[hash] = {
+            file: typeof r.file === 'string' ? r.file.slice(0, 1024) : '',
+            skillName: typeof r.skillName === 'string' ? r.skillName.slice(0, 256) : '',
+            reviewedAt: typeof r.reviewedAt === 'string' ? r.reviewedAt.slice(0, 64) : ''
+          }
+        }
+      }
+      this.reviews = out
+    }
+    return this.reviews
+  }
+
+  async set(hash: string, review: FileReview | null): Promise<Record<string, FileReview>> {
+    if (!SHA256.test(hash)) throw new Error('Invalid file hash')
+    const reviews = await this.load()
+    if (review) reviews[hash] = review
+    else delete reviews[hash]
+    await writeFileAtomic(this.file, JSON.stringify({ version: 1, files: reviews }, null, 1))
+    return reviews
   }
 }

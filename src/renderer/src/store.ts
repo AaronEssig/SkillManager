@@ -1,9 +1,11 @@
 import { create } from 'zustand'
 import { EMPTY_FILTER, type SkillFilter, type SortDir, type SortKey } from '@shared/filters'
+import type { ReviewError } from '@shared/api'
 import type { SettingsPatch } from '@shared/settings'
 import type {
   AppInfo,
   DiscoveryResult,
+  FileReview,
   QueueSnapshot,
   ScanEvent,
   ScanResult,
@@ -33,6 +35,10 @@ interface State {
   discovery: DiscoveryResult | null
   discovering: boolean
   results: Record<string, ScanResult>
+  /** Files marked as reviewed, by content hash. */
+  reviews: Record<string, FileReview>
+  /** The hashes of `reviews`, for the verdict. */
+  reviewed: ReadonlySet<string>
   queue: QueueSnapshot
   skillspector: SkillspectorStatus | null
   checkingSkillspector: boolean
@@ -45,6 +51,8 @@ interface State {
   selectedId: string | null
   checked: string[]
   detailTab: DetailTab
+  /** File to open in the files tab, e.g. from the coverage list. */
+  detailFile: string | null
   toasts: Toast[]
 
   init(): Promise<void>
@@ -54,6 +62,8 @@ interface State {
   startScans(ids: string[]): Promise<void>
   cancelScans(ids?: string[]): Promise<void>
   clearResults(): Promise<void>
+  /** Returns why the mark could not be set, if it could not. */
+  setFileReviewed(skillId: string, file: string, reviewed: boolean): Promise<ReviewError | undefined>
   handleScanEvent(e: ScanEvent): void
 
   setPage(p: Page): void
@@ -64,6 +74,7 @@ interface State {
   setSort(key: SortKey, dir?: SortDir): void
   select(id: string | null, tab?: DetailTab): void
   setDetailTab(t: DetailTab): void
+  showFile(relPath: string): void
   toggleChecked(id: string): void
   setChecked(ids: string[]): void
   toast(kind: Toast['kind'], text: string): void
@@ -80,6 +91,8 @@ export const useStore = create<State>((set, get) => ({
   discovery: null,
   discovering: false,
   results: {},
+  reviews: {},
+  reviewed: new Set<string>(),
   queue: EMPTY_QUEUE,
   skillspector: null,
   checkingSkillspector: false,
@@ -92,19 +105,23 @@ export const useStore = create<State>((set, get) => ({
   selectedId: null,
   checked: [],
   detailTab: 'overview',
+  detailFile: null,
   toasts: [],
 
   async init() {
-    const [appInfo, settings, results, queue] = await Promise.all([
+    const [appInfo, settings, results, queue, reviews] = await Promise.all([
       api().getAppInfo(),
       api().getSettings(),
       api().getResults(),
-      api().getQueue()
+      api().getQueue(),
+      api().getReviews()
     ])
     set({
       appInfo,
       settings,
       results,
+      reviews,
+      reviewed: new Set(Object.keys(reviews)),
       queue,
       lang: resolveLang(settings.language, appInfo.locale),
       ready: true
@@ -161,6 +178,12 @@ export const useStore = create<State>((set, get) => ({
     set({ results: {} })
   },
 
+  async setFileReviewed(skillId, file, reviewed) {
+    const res = await api().setFileReviewed(skillId, file, reviewed)
+    set({ reviews: res.reviews, reviewed: new Set(Object.keys(res.reviews)) })
+    return res.error
+  },
+
   handleScanEvent(e) {
     if (e.type === 'result') {
       set((s) => ({ results: { ...s.results, [e.result.skillId]: e.result } }))
@@ -191,10 +214,13 @@ export const useStore = create<State>((set, get) => ({
     }))
   },
   select(selectedId, tab) {
-    set((s) => ({ selectedId, detailTab: tab ?? s.detailTab }))
+    set((s) => ({ selectedId, detailTab: tab ?? s.detailTab, detailFile: null }))
   },
   setDetailTab(detailTab) {
     set({ detailTab })
+  },
+  showFile(detailFile) {
+    set({ detailFile, detailTab: 'files' })
   },
   toggleChecked(id) {
     set((s) => ({ checked: s.checked.includes(id) ? s.checked.filter((x) => x !== id) : [...s.checked, id] }))

@@ -107,6 +107,12 @@ src/shared: types, filter/sort logic, report parsing, export, i18n (pure, unit-t
   separate skills.
 - Skills reached via several paths (symlinks, shared `~/.agents/skills`) are
   merged by real path; the skill lists all agents/paths that see it.
+- **Copies** (same name and same content fingerprint at different real paths,
+  e.g. one skill installed separately for Claude, Gemini and Copilot) are
+  merged into one entry too. Each location keeps its own real path, is marked
+  as a copy in the details and can be moved to the trash on its own. Skills
+  whose file list was truncated are not merged, since their fingerprint is
+  incomplete.
 - Frontmatter is parsed with a safe YAML parser. The skill gets name,
   description, license, version, `allowed-tools`, and all other keys.
 - A `.claude-plugin/plugin.json` above the skill marks it as part of a plugin
@@ -114,7 +120,8 @@ src/shared: types, filter/sort logic, report parsing, export, i18n (pure, unit-t
 - **Spec checks** (agentskills.io): missing frontmatter, missing/invalid name
   (lowercase letters, digits, hyphens, ≤ 64 chars), name ≠ folder name,
   missing or too long description (> 1024 chars).
-- **Duplicates**: same skill name at different real paths.
+- **Duplicates**: same skill name at different real paths with different
+  content.
 - **Fingerprint**: SHA-256 over relative path + contents of the skill's files
   (bounded). A cached scan whose fingerprint differs is "outdated".
 - Scripts: files with script extensions or a shebang/executable bit are
@@ -145,6 +152,46 @@ src/shared: types, filter/sort logic, report parsing, export, i18n (pure, unit-t
   file/line, snippet, explanation, remediation, surface), SkillSpector
   version, mode, fingerprint, timestamp, and the raw report (for export).
 
+#### Files that were not fully inspected
+
+SkillSpector reports rule **AE1** ("incomplete referenced artifact analysis",
+HIGH) for every mention of a file its parser could only read in part, and
+turns a SAFE verdict into CAUTION when the analysis is incomplete. That says
+"not checked", not "dangerous", but it raises the score: skills with large
+reference docs ended up as CAUTION or DO_NOT_INSTALL without any real finding.
+
+- By default every scan passes `--baseline <file> --show-suppressed` with a
+  baseline (version 2) that drops AE1 before scoring. The score then only
+  reflects real findings. If the installed SkillSpector does not know
+  `--baseline`, the scan is repeated without it and handled the old way.
+- The **gaps** are read from `analysis_completeness.ledger_exceptions`
+  (outcome partial / skipped / failed, without the reference-resolution
+  phase, which only reports missing links) and from the suppressed AE1
+  findings (target file, mentions, line range of the parser diagnostic).
+  Paths outside the skill folder are ignored.
+- Each gap gets a **weight**: high for files that run or steer the agent
+  (`SKILL.md` at the root, scripts, executables, `scripts/`, `hooks/`,
+  `bin/`, code extensions), neutral for images, fonts and media, low for the
+  rest (references, docs, examples).
+- **Own checks** on the file (at most 4 MB, text only): invisible or
+  bidirectional Unicode characters, long Base64 or hex runs, very long lines
+  in code, long HTML comments in Markdown, download piped into a shell,
+  dynamic code execution. The first four count as signs of concealment.
+- **Status rules** (`securityStatus`): DO_NOT_INSTALL → *risky*. An open gap
+  with high weight and a concealment sign → *risky*. CAUTION with real
+  findings (severity above LOW) → *caution*. Open gaps of high or low weight,
+  or CAUTION from an incomplete analysis → *partly inspected* (yellow,
+  hatched in the overview). Otherwise *safe*. Neutral gaps (images, fonts)
+  never count.
+- **Reviewed mark**: the user can mark a gap's file as reviewed. The mark is
+  stored in `reviews.json` under the file's SHA-256 at scan time and is only
+  accepted if the file still has that hash; when the file changes, the mark
+  no longer applies. Marked gaps no longer count for the status.
+- Setting *Files not fully inspected → count as risk* turns the baseline
+  off and restores SkillSpector's own verdicts.
+- Export adds all folders, the coverage percentage and the open gaps per
+  skill (Markdown: a section listing them).
+
 ### 5.3 UI
 
 - **Overview**: totals, skills per agent, verdict distribution, riskiest
@@ -155,8 +202,8 @@ src/shared: types, filter/sort logic, report parsing, export, i18n (pure, unit-t
   *Security* (verdict, score, findings grouped by severity, raw report).
   Actions: scan, reveal in Finder/Explorer, open SKILL.md in the default
   editor, copy path, move to trash (user-installed skills only, confirmed).
-- **Quick filters**: Risky, Not scanned, Outdated scan, With scripts, Spec
-  problems, Duplicates.
+- **Quick filters**: Risky, Partly inspected, Not scanned, Outdated scan,
+  With scripts, Spec problems, Duplicates.
 - **Export** the current (filtered) list with results as JSON, CSV or Markdown.
 - **Settings**: locations (on/off, found/missing), custom/project folders,
   SkillSpector (path, version, mode, provider, keys, OSV snapshot,

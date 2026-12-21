@@ -2,11 +2,13 @@ import type { ReactElement } from 'react'
 import { securityStatus } from '@shared/filters'
 import type { JobState, ScanResult, SecurityStatus } from '@shared/types'
 import { useT } from '../i18n'
+import { useStore } from '../store'
 
 /** The inspection tag: the one bold element, used for a skill's verdict. */
 export function VerdictTag({ result }: { result: ScanResult | undefined }): ReactElement {
   const t = useT()
-  const status = securityStatus(result)
+  const reviewed = useStore((s) => s.reviewed)
+  const status = securityStatus(result, reviewed)
   const showScore = result?.status === 'ok' && typeof result.score === 'number'
   return (
     <div className="tag" data-status={status} role="status">
@@ -30,6 +32,7 @@ export function StatusPill({
   job?: JobState
 }): ReactElement {
   const t = useT()
+  const reviewed = useStore((s) => s.reviewed)
   if (job === 'queued' || job === 'running') {
     return (
       <span className={`pill ${job === 'running' ? 'running' : ''}`} data-status="not-scanned">
@@ -38,7 +41,7 @@ export function StatusPill({
       </span>
     )
   }
-  const status: SecurityStatus = securityStatus(result)
+  const status: SecurityStatus = securityStatus(result, reviewed)
   return (
     <span className="pill" data-status={status}>
       <span className="dot" />
@@ -47,4 +50,4 @@ export function StatusPill({
   )
 }
 
-export const STATUS_ORDER: SecurityStatus[] = ['danger', 'caution', 'error', 'safe', 'not-scanned']
+export const STATUS_ORDER: SecurityStatus[] = ['danger', 'caution', 'unverified', 'error', 'safe', 'not-scanned']

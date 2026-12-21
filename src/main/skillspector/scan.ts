@@ -12,6 +12,8 @@ export interface ScanRequest {
   env: NodeJS.ProcessEnv
   timeoutMs: number
   signal?: AbortSignal
+  /** Baseline file that keeps AE1 out of the score (coverage mode "separate"). */
+  baseline?: string
 }
 
 export interface ScanOutput {
@@ -23,7 +25,7 @@ export interface ScanOutput {
 
 /** Runs `skillspector scan` for one skill and turns the outcome into a ScanResult. */
 export async function scanSkill(req: ScanRequest): Promise<ScanOutput> {
-  const outcome = await runProcess(req.exe, scanArgs(req.target, req.mode), {
+  const outcome = await runProcess(req.exe, scanArgs(req.target, req.mode, req.baseline), {
     env: req.env,
     timeoutMs: req.timeoutMs,
     signal: req.signal
@@ -62,7 +64,7 @@ function tail(s: string, lines = 6): string {
 
 export function interpretOutcome(
   outcome: RunOutcome,
-  req: Pick<ScanRequest, 'skillId' | 'target' | 'fingerprint' | 'mode' | 'timeoutMs'>
+  req: Pick<ScanRequest, 'skillId' | 'target' | 'fingerprint' | 'mode' | 'timeoutMs' | 'baseline'>
 ): ScanOutput {
   const base: ScanResult = {
     skillId: req.skillId,
@@ -101,7 +103,13 @@ export function interpretOutcome(
   if (parsed && parsed.executionSuccessful && (outcome.exitCode === 0 || outcome.exitCode === 1)) {
     const { executionSuccessful: _e, scannedAtReport, ...rest } = parsed
     return {
-      result: { ...base, ...rest, status: 'ok', scannedAt: scannedAtReport ?? base.scannedAt },
+      result: {
+        ...base,
+        ...rest,
+        status: 'ok',
+        scannedAt: scannedAtReport ?? base.scannedAt,
+        coverageMode: req.baseline ? 'separate' : 'risk'
+      },
       raw,
       cancelled: false
     }
@@ -117,4 +125,9 @@ export function interpretOutcome(
     raw,
     cancelled: false
   }
+}
+
+/** True if SkillSpector stopped because it does not know the baseline options (older versions). */
+export function baselineUnsupported(out: ScanOutput): boolean {
+  return out.result.status === 'error' && /no such option|unrecognized arguments?|unexpected extra/i.test(out.result.error ?? '')
 }

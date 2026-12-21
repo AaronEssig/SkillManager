@@ -26,6 +26,8 @@
   --caution-soft: #faefd9;
   --danger: #b3261e;
   --danger-soft: #fae3e1;
+  --unverified: #76680a;
+  --unverified-soft: #f6f1d6;
   --error: #6a54a3;
   --error-soft: #ebe7f6;
   --unscanned: #7a8694;
@@ -64,6 +66,8 @@
   --caution-soft: #362812;
   --danger: #f17970;
   --danger-soft: #3b1a18;
+  --unverified: #d9c45c;
+  --unverified-soft: #2d2a14;
   --error: #ab96e8;
   --error-soft: #282140;
   --unscanned: #8a96a2;
@@ -510,6 +514,11 @@ h4 {
   --tag-bg: var(--danger-soft);
 }
 
+[data-status='unverified'] {
+  --tag-fg: var(--unverified);
+  --tag-bg: var(--unverified-soft);
+}
+
 [data-status='error'] {
   --tag-fg: var(--error);
   --tag-bg: var(--error-soft);
@@ -597,6 +606,11 @@ h4 {
   color: var(--caution);
 }
 
+.chip.ok {
+  background: var(--safe-soft);
+  color: var(--safe);
+}
+
 /* ---------- Overview ---------- */
 
 .ov-head h1 {
@@ -653,6 +667,15 @@ h4 {
 
 .ledger-bar button[data-status='not-scanned'] {
   background: repeating-linear-gradient(135deg, var(--unscanned-soft) 0 6px, var(--surface-3) 6px 12px);
+}
+
+/* Hatched: the scan covered only part of the skill. */
+.ledger-bar button[data-status='unverified'] {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--unverified) 0 6px,
+    color-mix(in srgb, var(--unverified) 45%, var(--surface)) 6px 12px
+  );
 }
 
 .legend {
@@ -1250,9 +1273,7 @@ h4 {
 .path-item code {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   color: var(--ink-2);
 }
 
@@ -1436,10 +1457,103 @@ h4 {
   color: var(--error);
 }
 
+.notice.danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
 .notice pre {
   margin: 6px 0 0;
   white-space: pre-wrap;
   font-size: 12px;
+}
+
+/* Files SkillSpector could not inspect completely. The left edge carries the
+   state: open (verdict yellow), risky (red), reviewed (green). */
+
+.coverage {
+  margin-top: 20px;
+}
+
+.coverage h3 {
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+
+.coverage > p {
+  margin: 0 0 10px;
+  max-width: 75ch;
+  font-size: 13px;
+}
+
+.gap-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gap {
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--unverified);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  padding: 10px 12px;
+}
+
+.gap[data-risky='true'] {
+  border-left-color: var(--danger);
+}
+
+.gap[data-done='true'] {
+  border-left-color: var(--safe);
+}
+
+.gap-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.gap-head code {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+}
+
+.gap-facts {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 8px 0 0;
+  font-size: 12.5px;
+}
+
+.gap-facts dt {
+  color: var(--ink-3);
+}
+
+.gap-facts dd {
+  margin: 0;
+  min-width: 0;
+  word-break: break-word;
+}
+
+.gap-risk {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.gap-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
 }
 
 .findings {

@@ -10,14 +10,15 @@ SkillManager is a desktop app for macOS and Windows (Linux works too). It finds 
 
 ## Features
 
-- **One list for all agents.** Skills from user folders, plugins, your project folders and any other folder you add. Skills reached through several folders or links appear once.
+- **One list for all agents.** Skills from user folders, plugins, your project folders and any other folder you add. Skills reached through several folders or links, and identical copies installed for several agents, appear once with all their folders.
 - **Search** across names, descriptions, the full `SKILL.md` text, paths, plugins and allowed tools.
 - **Filters that combine:** verdict, agent, installed as (user / project / plugin / custom), plugin, worst finding severity, minimum risk score, finding category, contains scripts, format problems, duplicate names, changed since the last scan. Quick filters for the common cases.
 - **Security scans with SkillSpector** for one skill, a selection, the filtered list or everything, several in parallel. Results are saved and marked when a skill changes after its scan.
+- **Files that were not fully inspected are shown separately.** When SkillSpector cannot read part of a file (too large, a format its parser does not handle), the app does not count that as a risk. The skill is marked *Partly inspected*, and the Security tab lists the files with the reason, the lines and simple checks for hidden content. A gap only turns a skill red when it is in a file that runs (script, hook, `SKILL.md`) and the file contains hidden or encoded content. You can mark a file as reviewed; the mark ends when the file changes. A setting brings back SkillSpector's own behaviour, which counts such gaps as risk.
 - **Findings you can act on:** severity, location (file and line), why it matters, how to fix it, the code, and the full JSON report.
 - **Format check** against the [Agent Skills specification](https://agentskills.io) (frontmatter, name, description).
 - **Skill details:** description, agents, folders, plugin, license, allowed tools, rendered and raw `SKILL.md`, and a file viewer. Files are only displayed, never run.
-- **Export** the list with verdicts as JSON, CSV or Markdown.
+- **Export** the list with verdicts, all folders and the inspection coverage as JSON, CSV or Markdown.
 - **Actions:** show in folder, open `SKILL.md` in your editor, copy the path, move a skill to the trash (with confirmation).
 - English and German, light and dark theme.
 

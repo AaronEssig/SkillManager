@@ -5,6 +5,7 @@ import type {
   AppInfo,
   DiscoveryResult,
   ExportFormat,
+  FileReview,
   QueueSnapshot,
   ScanEvent,
   ScanResult,
@@ -25,6 +26,9 @@ export interface SecretStatus {
   stored: Record<string, boolean>
 }
 
+/** Why a file could not be marked as reviewed. */
+export type ReviewError = 'not-scanned' | 'file-changed' | 'invalid'
+
 export interface SkillManagerApi {
   getAppInfo(): Promise<AppInfo>
   getSettings(): Promise<Settings>
@@ -35,6 +39,14 @@ export interface SkillManagerApi {
   getResults(): Promise<Record<string, ScanResult>>
   getRawReport(skillId: string): Promise<unknown>
   clearResults(skillIds?: string[]): Promise<void>
+
+  /** Files marked as reviewed, keyed by the SHA-256 of their content. */
+  getReviews(): Promise<Record<string, FileReview>>
+  setFileReviewed(
+    skillId: string,
+    file: string,
+    reviewed: boolean
+  ): Promise<{ reviews: Record<string, FileReview>; error?: ReviewError }>
 
   getSkillspectorStatus(): Promise<SkillspectorStatus | null>
   checkSkillspector(): Promise<SkillspectorStatus>
@@ -68,6 +80,8 @@ export const CH = {
   getResults: 'results:get',
   getRawReport: 'results:raw',
   clearResults: 'results:clear',
+  getReviews: 'reviews:get',
+  setFileReviewed: 'reviews:set',
   getSkillspectorStatus: 'skillspector:status',
   checkSkillspector: 'skillspector:check',
   startScans: 'scan:start',

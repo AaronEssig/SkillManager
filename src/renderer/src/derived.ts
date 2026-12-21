@@ -19,6 +19,7 @@ export function useDuplicates(): Set<string> {
 export function useVisibleSkills(): Skill[] {
   const skills = useSkills()
   const results = useStore((s) => s.results)
+  const reviewed = useStore((s) => s.reviewed)
   const query = useStore((s) => s.query)
   const filter = useStore((s) => s.filter)
   const sortKey = useStore((s) => s.sortKey)
@@ -31,7 +32,8 @@ export function useVisibleSkills(): Skill[] {
     const filtered = filterSkills(skills, filter, {
       results,
       duplicates,
-      searchHits: hits ? new Set(hits) : null
+      searchHits: hits ? new Set(hits) : null,
+      reviewed
     })
     if (hits && sortKey === 'name' && sortDir === 'asc') {
       // With a search and the default sort, show the best matches first.
@@ -39,7 +41,7 @@ export function useVisibleSkills(): Skill[] {
       return [...filtered].sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0))
     }
     return sortSkills(filtered, sortKey, sortDir, results)
-  }, [skills, results, query, filter, sortKey, sortDir, duplicates, search])
+  }, [skills, results, reviewed, query, filter, sortKey, sortDir, duplicates, search])
 }
 
 export function useJobState(skillId: string): JobState | undefined {

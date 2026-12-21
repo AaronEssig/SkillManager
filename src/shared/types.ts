@@ -165,9 +165,73 @@ export interface ScanResult {
   findings: Finding[]
   suppressedCount: number
   skillspectorVersion?: string
+  /**
+   * How incomplete inspection (SkillSpector rule AE1) was handled.
+   * "separate": AE1 was left out of the score and the files are listed in
+   * `gaps`. "risk" or missing (older results): AE1 counts as a finding.
+   */
+  coverageMode?: CoverageMode
+  /** Files SkillSpector could not inspect completely. */
+  gaps?: CoverageGap[]
 }
 
-export type SecurityStatus = 'not-scanned' | 'safe' | 'caution' | 'danger' | 'error'
+export type CoverageMode = 'separate' | 'risk'
+
+/**
+ * How much a gap matters by where it is. "high": the skill's instructions or
+ * code that runs (SKILL.md, scripts, hooks, executables). "low": references,
+ * docs, examples. "neutral": images, fonts and other assets.
+ */
+export type GapWeight = 'high' | 'low' | 'neutral'
+
+/**
+ * What SkillManager's own checks found in a gap file. The first four hide
+ * content; the last two are worth a look but common in normal skills.
+ */
+export type GapSignal =
+  | 'invisible-chars'
+  | 'encoded-blob'
+  | 'long-lines'
+  | 'hidden-comment'
+  | 'pipe-to-shell'
+  | 'dynamic-code'
+
+export interface GapReason {
+  code: string
+  message: string
+  phase?: string
+  /** The parser's cause, e.g. "resource_limit". */
+  cause?: string
+}
+
+/** A file SkillSpector could not inspect completely. */
+export interface CoverageGap {
+  /** Path relative to the skill folder, with "/" separators. */
+  file: string
+  /** partial, skipped or failed. */
+  outcome: string
+  reasons: GapReason[]
+  /** Line ranges the scanner could not check, where it says so. */
+  lines: { start: number; end?: number }[]
+  /** Where the skill refers to this file. */
+  mentions: FindingLocation[]
+  weight: GapWeight
+  signals: GapSignal[]
+  /** SHA-256 of the file at scan time. A review is bound to it. */
+  sha256?: string
+  size?: number
+  /** The file could not be read, so it was not checked and cannot be marked as reviewed. */
+  unreadable?: boolean
+}
+
+export type SecurityStatus = 'not-scanned' | 'safe' | 'unverified' | 'caution' | 'danger' | 'error'
+
+/** A file the user marked as reviewed, keyed by its SHA-256 elsewhere. */
+export interface FileReview {
+  file: string
+  skillName: string
+  reviewedAt: string
+}
 
 export interface SkillspectorStatus {
   found: boolean
@@ -216,6 +280,11 @@ export interface SkillspectorSettings {
   osvDbPath: string
   concurrency: number
   timeoutMinutes: number
+  /**
+   * Count incomplete inspection (AE1) towards the risk score, as SkillSpector
+   * does on its own. Off by default: the files are listed separately.
+   */
+  coverageGapsAsRisk: boolean
 }
 
 export type ThemeSetting = 'system' | 'light' | 'dark'

@@ -1,4 +1,5 @@
 import { useMemo, type ReactElement } from 'react'
+import { isRiskyGap, openGaps } from '@shared/coverage'
 import { isOutdated, securityStatus } from '@shared/filters'
 import type { SecurityStatus } from '@shared/types'
 import { SkillspectorSetup } from '../components/Common'
@@ -12,6 +13,7 @@ export function Overview(): ReactElement {
   const t = useT()
   const skills = useSkills()
   const results = useStore((s) => s.results)
+  const reviewed = useStore((s) => s.reviewed)
   const locations = useStore((s) => s.discovery?.locations)
   const discovery = useStore((s) => s.discovery)
   const showSkills = useStore((s) => s.showSkills)
@@ -29,7 +31,7 @@ export function Overview(): ReactElement {
     const unscanned: string[] = []
     for (const s of skills) {
       const r = results[s.id]
-      const st = securityStatus(r)
+      const st = securityStatus(r, reviewed)
       byStatus.set(st, (byStatus.get(st) ?? 0) + 1)
       if (st === 'not-scanned') unscanned.push(s.id)
       if (isOutdated(s, r)) outdated++
@@ -43,7 +45,7 @@ export function Overview(): ReactElement {
     }
     const attention = skills
       .filter((s) => {
-        const st = securityStatus(results[s.id])
+        const st = securityStatus(results[s.id], reviewed)
         return st === 'danger' || st === 'caution'
       })
       .sort((a, b) => (results[b.id]?.score ?? 0) - (results[a.id]?.score ?? 0))
@@ -56,7 +58,7 @@ export function Overview(): ReactElement {
       unscanned,
       attention
     }
-  }, [skills, results, duplicates])
+  }, [skills, results, reviewed, duplicates])
 
   const usedLocations = locations?.filter((l) => (l.skillCount ?? 0) > 0).length ?? 0
 
@@ -162,12 +164,17 @@ export function Overview(): ReactElement {
                 {stats.attention.slice(0, 8).map((s) => {
                   const r = results[s.id]
                   const top = r?.findings[0]
+                  const hidden = openGaps(r?.gaps, reviewed).find(isRiskyGap)
                   return (
                     <button key={s.id} type="button" className="attention-row" onClick={() => openSkill(s.id)}>
                       <span style={{ minWidth: 0 }}>
                         <span className="name">{s.name}</span>
                         <span className="sub" style={{ display: 'block' }}>
-                          {top ? `${top.category}: ${top.pattern}` : s.agentNames.join(', ')}
+                          {hidden && r?.recommendation !== 'DO_NOT_INSTALL'
+                            ? t('gap.riskyShort', { file: hidden.file })
+                            : top
+                              ? `${top.category}: ${top.pattern}`
+                              : s.agentNames.join(', ')}
                         </span>
                       </span>
                       <StatusPill result={r} />

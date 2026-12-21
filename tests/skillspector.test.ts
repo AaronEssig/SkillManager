@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { buildScanEnv, scanArgs } from '../src/main/skillspector/env'
+import { COVERAGE_BASELINE_YAML } from '../src/shared/coverage'
 import { candidatePaths, locateSkillspector, parseVersion } from '../src/main/skillspector/locate'
 import { ScanQueue } from '../src/main/skillspector/queue'
 import { extractJson, scanSkill } from '../src/main/skillspector/scan'
@@ -50,13 +51,17 @@ const settings: SkillspectorSettings = {
   providerEnv: { ANTHROPIC_BASE_URL: 'https://gw.example.com', OPENAI_BASE_URL: 'https://not-used' },
   osvDbPath: '',
   concurrency: 2,
-  timeoutMinutes: 20
+  timeoutMinutes: 20,
+  coverageGapsAsRisk: false
 }
 
 describe('scan arguments and environment', () => {
   it('passes the target after -- and adds --no-llm for static scans', () => {
     expect(scanArgs('/s/x', 'static')).toEqual(['scan', '--format', 'json', '--no-llm', '--', '/s/x'])
     expect(scanArgs('-weird', 'llm')).toEqual(['scan', '--format', 'json', '--', '-weird'])
+    expect(scanArgs('/s/x', 'static', '/d/b.yaml')).toEqual([
+      'scan', '--format', 'json', '--no-llm', '--baseline', '/d/b.yaml', '--show-suppressed', '--', '/s/x'
+    ])
   })
 
   it('gives static scans no provider settings', () => {
@@ -242,5 +247,23 @@ describe.runIf(existsSync(realCli) && process.env.SKIP_REAL_SKILLSPECTOR !== '1'
     })
     expect(out.result.status).toBe('ok')
     expect(out.result.recommendation).toBe('SAFE')
+  }, 200000)
+
+  it('accepts the coverage baseline', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'baseline-'))
+    const baseline = path.join(dir, 'coverage-baseline.yaml')
+    await fs.writeFile(baseline, COVERAGE_BASELINE_YAML)
+    const out = await scanSkill({
+      exe: realCli,
+      skillId: 'real',
+      target: path.join(FIXTURES, 'skills', 'tidy-notes'),
+      fingerprint: 'x',
+      mode: 'static',
+      env: buildScanEnv(process.env, settings, {}),
+      timeoutMs: 180000,
+      baseline
+    })
+    expect(out.result.status).toBe('ok')
+    expect(out.result.coverageMode).toBe('separate')
   }, 200000)
 })

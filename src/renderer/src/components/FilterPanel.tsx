@@ -21,10 +21,11 @@ export function FilterPanel(): ReactElement {
   const t = useT()
   const skills = useSkills()
   const results = useStore((s) => s.results)
+  const reviewed = useStore((s) => s.reviewed)
   const filter = useStore((s) => s.filter)
   const setFilter = useStore((s) => s.setFilter)
   const resetFilter = useStore((s) => s.resetFilter)
-  const facets = useMemo(() => facetCounts(skills, results), [skills, results])
+  const facets = useMemo(() => facetCounts(skills, results, reviewed), [skills, results, reviewed])
   const active = activeFilterCount(filter)
 
   const quick: { key: MessageKey; active: boolean; apply: Partial<SkillFilter>; clear: Partial<SkillFilter> }[] = [
@@ -32,6 +33,12 @@ export function FilterPanel(): ReactElement {
       key: 'filters.q.risky',
       active: sameSet(filter.statuses, ['danger', 'caution']),
       apply: { statuses: ['danger', 'caution'] },
+      clear: { statuses: [] }
+    },
+    {
+      key: 'filters.q.unverified',
+      active: sameSet(filter.statuses, ['unverified']),
+      apply: { statuses: ['unverified'] },
       clear: { statuses: [] }
     },
     {

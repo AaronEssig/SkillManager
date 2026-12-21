@@ -328,6 +328,37 @@ function ScannerSection(): ReactElement {
         </div>
       </div>
 
+      <div className="field">
+        <span className="label">{t('settings.gaps')}</span>
+        <div className="control" role="radiogroup" aria-label={t('settings.gaps')}>
+          <label className="radio-card">
+            <input
+              type="radio"
+              name="gaps"
+              checked={!ss.coverageGapsAsRisk}
+              onChange={() => void update({ skillspector: { coverageGapsAsRisk: false } })}
+            />
+            <span>
+              {t('settings.gapsSeparate')}
+              <small>{t('settings.gapsSeparateHint')}</small>
+            </span>
+          </label>
+          <label className="radio-card">
+            <input
+              type="radio"
+              name="gaps"
+              checked={ss.coverageGapsAsRisk}
+              onChange={() => void update({ skillspector: { coverageGapsAsRisk: true } })}
+            />
+            <span>
+              {t('settings.gapsRisk')}
+              <small>{t('settings.gapsRiskHint')}</small>
+            </span>
+          </label>
+          <small>{t('settings.gapsNote')}</small>
+        </div>
+      </div>
+
       {ss.mode === 'llm' && (
         <>
           <div className="field">

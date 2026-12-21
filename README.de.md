@@ -10,14 +10,15 @@ SkillManager ist eine Desktop-App für macOS und Windows (Linux funktioniert auc
 
 ## Funktionen
 
-- **Eine Liste für alle Agents.** Skills aus Benutzerordnern, Plugins, deinen Projektordnern und beliebigen weiteren Ordnern. Skills, die über mehrere Ordner oder Links erreichbar sind, erscheinen nur einmal.
+- **Eine Liste für alle Agents.** Skills aus Benutzerordnern, Plugins, deinen Projektordnern und beliebigen weiteren Ordnern. Skills, die über mehrere Ordner oder Links erreichbar sind, und gleiche Kopien für mehrere Agents erscheinen nur einmal, mit allen Ordnern.
 - **Suche** in Namen, Beschreibungen, dem ganzen `SKILL.md`-Text, Pfaden, Plugins und erlaubten Tools.
 - **Kombinierbare Filter:** Urteil, Agent, installiert als (Benutzer / Projekt / Plugin / eigener Ordner), Plugin, schwerster Fund, Mindest-Risikowert, Fund-Kategorie, enthält Skripte, Formatprobleme, doppelte Namen, seit der letzten Prüfung geändert. Schnellfilter für die häufigsten Fälle.
 - **Sicherheitsprüfung mit SkillSpector** für einen Skill, eine Auswahl, die gefilterte Liste oder alle, mehrere gleichzeitig. Ergebnisse werden gespeichert und markiert, wenn sich ein Skill nach der Prüfung ändert.
+- **Nicht vollständig geprüfte Dateien werden getrennt gezeigt.** Kann SkillSpector einen Teil einer Datei nicht lesen (zu groß, ein Format, das sein Parser nicht versteht), zählt die App das nicht als Risiko. Der Skill wird als *Teilweise geprüft* markiert, und der Reiter Sicherheit listet die Dateien mit Grund, Zeilen und einfachen Prüfungen auf versteckten Inhalt. Rot wird ein Skill dadurch nur, wenn die Lücke in einer ausgeführten Datei liegt (Skript, Hook, `SKILL.md`) und die Datei versteckten oder kodierten Inhalt enthält. Du kannst eine Datei als geprüft markieren; die Markierung gilt nur, solange sich die Datei nicht ändert. Eine Einstellung stellt das Verhalten von SkillSpector wieder her, das solche Lücken als Risiko zählt.
 - **Verständliche Funde:** Schweregrad, Stelle (Datei und Zeile), warum es wichtig ist, wie man es behebt, der Code und der vollständige JSON-Bericht.
 - **Formatprüfung** nach der [Agent-Skills-Spezifikation](https://agentskills.io) (Frontmatter, Name, Beschreibung).
 - **Skill-Details:** Beschreibung, Agents, Ordner, Plugin, Lizenz, erlaubte Tools, `SKILL.md` formatiert und als Rohtext, und eine Dateiansicht. Dateien werden nur angezeigt, nie ausgeführt.
-- **Export** der Liste mit Urteilen als JSON, CSV oder Markdown.
+- **Export** der Liste mit Urteilen, allen Ordnern und der Prüfabdeckung als JSON, CSV oder Markdown.
 - **Aktionen:** im Ordner zeigen, `SKILL.md` im Editor öffnen, Pfad kopieren, Skill in den Papierkorb legen (mit Rückfrage).
 - Deutsch und Englisch, helles und dunkles Design.
 

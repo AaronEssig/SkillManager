@@ -1,9 +1,10 @@
 import { useEffect, useState, type ReactElement } from 'react'
 import type { FileContent } from '@shared/api'
+import { CONCEALMENT_SIGNALS, isReviewed, isRiskyGap, openGaps } from '@shared/coverage'
 import { isOutdated } from '@shared/filters'
-import type { Finding, ScanResult, Skill } from '@shared/types'
+import type { CoverageGap, Finding, GapReason, ScanResult, Skill } from '@shared/types'
 import { formatBytes, formatDate, shortPath, useJobState, useSkills } from '../derived'
-import { useLang, useT } from '../i18n'
+import { useLang, useT, type MessageKey } from '../i18n'
 import { useStore, type DetailTab } from '../store'
 import { IconAlert, IconCopy, IconExternal, IconFolder, IconScan, IconShield, IconTrash } from './Icons'
 import { Markdown } from './Markdown'
@@ -125,6 +126,16 @@ function Header({ skill, result }: { skill: Skill; result: ScanResult | undefine
   )
 }
 
+/** A path that wraps after its separators rather than inside a folder name. */
+function breakablePath(p: string): ReactElement[] {
+  return p.split(/(?<=[\\/])/).map((part, i) => (
+    <span key={i}>
+      {part}
+      <wbr />
+    </span>
+  ))
+}
+
 type Toast = ReturnType<typeof useStore.getState>['toast']
 type T = ReturnType<typeof useT>
 
@@ -163,7 +174,7 @@ function DetailsTab({ skill }: { skill: Skill }): ReactElement {
             <div className="path-list">
               {skill.origins.map((o) => (
                 <div key={o.path} className="path-item">
-                  <code title={o.path}>{shortPath(o.path, home)}</code>
+                  <code title={o.path}>{breakablePath(shortPath(o.path, home))}</code>
                   <span className="chip">{t(`scope.${o.scope}`)}</span>
                   {o.isSymlink && <span className="chip">{t('detail.symlink')}</span>}
                   {o.realPath && o.realPath !== skill.realPath && (
@@ -303,7 +314,8 @@ function SkillMdTab({ skill }: { skill: Skill }): ReactElement {
 
 function FilesTab({ skill }: { skill: Skill }): ReactElement {
   const t = useT()
-  const [selected, setSelected] = useState<string | null>(null)
+  const detailFile = useStore((s) => s.detailFile)
+  const [selected, setSelected] = useState<string | null>(detailFile)
   const [content, setContent] = useState<FileContent | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -360,6 +372,7 @@ function SecurityTab({ skill, result }: { skill: Skill; result: ScanResult | und
   const startScans = useStore((s) => s.startScans)
   const ssFound = useStore((s) => s.skillspector?.found ?? false)
   const job = useJobState(skill.id)
+  const reviewed = useStore((s) => s.reviewed)
   const [raw, setRaw] = useState<string | null>(null)
   const busy = job === 'queued' || job === 'running'
 
@@ -401,10 +414,22 @@ function SecurityTab({ skill, result }: { skill: Skill; result: ScanResult | und
           <span>{t('sec.outdated')}</span>
         </div>
       )}
-      {result.status === 'ok' && result.complete === false && (
+      {result.status === 'ok' &&
+        result.coverageMode === 'separate' &&
+        result.recommendation !== 'DO_NOT_INSTALL' &&
+        openGaps(result.gaps, reviewed).some(isRiskyGap) && (
+          <div className="notice danger">
+            <IconAlert />
+            <span>{t('gap.riskyVerdict')}</span>
+          </div>
+        )}
+      {result.status === 'ok' && result.coverageMode !== 'separate' && result.complete === false && (
         <div className="notice">
           <IconAlert />
-          <span>{t('sec.incomplete', { coverage: result.coveragePercent ?? '?' })}</span>
+          <span>
+            {t('sec.incomplete', { coverage: result.coveragePercent ?? '?' })}{' '}
+            {result.coverageMode === undefined && t('sec.rescanForGaps')}
+          </span>
         </div>
       )}
       {result.llmRequested && result.llmError && (
@@ -423,6 +448,10 @@ function SecurityTab({ skill, result }: { skill: Skill; result: ScanResult | und
         </div>
       )}
 
+      {result.status === 'ok' && (result.coverageMode === 'separate' || (result.gaps?.length ?? 0) > 0) && (
+        <Coverage skill={skill} result={result} />
+      )}
+
       {result.status === 'ok' && (
         <div className="findings">
           <h3 style={{ fontSize: 14 }}>
@@ -432,7 +461,9 @@ function SecurityTab({ skill, result }: { skill: Skill; result: ScanResult | und
           {result.findings.map((f, i) => (
             <FindingItem key={`${f.ruleId}-${i}`} finding={f} />
           ))}
-          {result.suppressedCount > 0 && <p className="faint">{t('sec.suppressed', { count: result.suppressedCount })}</p>}
+          {result.suppressedCount > 0 && result.coverageMode !== 'separate' && (
+            <p className="faint">{t('sec.suppressed', { count: result.suppressedCount })}</p>
+          )}
         </div>
       )}
 
@@ -455,6 +486,127 @@ function SecurityTab({ skill, result }: { skill: Skill; result: ScanResult | und
         )}
       </div>
     </>
+  )
+}
+
+const KNOWN_REASONS = new Set(['resource_limit', 'boundary_unresolved', 'static_parse_limit', 'OUTPUT_LIMIT', 'RUNTIME_LIMIT'])
+
+function reasonLabel(r: GapReason, t: ReturnType<typeof useT>): string {
+  const key = r.cause && KNOWN_REASONS.has(r.cause) ? r.cause : KNOWN_REASONS.has(r.code) ? r.code : undefined
+  return key ? t(`gap.reason.${key}` as MessageKey) : r.message || r.code
+}
+
+/** Files SkillSpector could not inspect completely, with own checks and review marks. */
+function Coverage({ skill, result }: { skill: Skill; result: ScanResult }): ReactElement {
+  const t = useT()
+  const lang = useLang()
+  const reviewed = useStore((s) => s.reviewed)
+  const separate = result.coverageMode === 'separate'
+  const gaps = (result.gaps ?? []).filter((g) => g.weight !== 'neutral')
+  const assets = (result.gaps ?? []).length - gaps.length
+  const open = openGaps(result.gaps, separate ? reviewed : undefined)
+  const coverage =
+    result.coveragePercent !== undefined
+      ? new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(result.coveragePercent)
+      : '?'
+
+  return (
+    <section className="coverage" aria-labelledby="coverage-title">
+      <h3 id="coverage-title">
+        {t('gap.title', { coverage })}
+        <span className="faint">
+          {' · '}
+          {open.length ? t('gap.open', { count: open.length }) : t('gap.noneOpen')}
+        </span>
+      </h3>
+      {gaps.length > 0 ? (
+        <p className="muted">{t(separate ? 'gap.intro' : 'gap.introRisk')}</p>
+      ) : (
+        result.complete === false && <p className="muted">{t('gap.incompleteNoFiles')}</p>
+      )}
+      {gaps.length > 0 && (
+        <ul className="gap-list">
+          {gaps.map((g) => (
+            <GapItem key={g.file} skill={skill} gap={g} canMark={separate} done={separate && isReviewed(g, reviewed)} />
+          ))}
+        </ul>
+      )}
+      {assets > 0 && <p className="faint">{t('gap.assets', { count: assets })}</p>}
+    </section>
+  )
+}
+
+function GapItem({ skill, gap, canMark, done }: { skill: Skill; gap: CoverageGap; canMark: boolean; done: boolean }): ReactElement {
+  const t = useT()
+  const showFile = useStore((s) => s.showFile)
+  const setFileReviewed = useStore((s) => s.setFileReviewed)
+  const toast = useStore((s) => s.toast)
+  const [busy, setBusy] = useState(false)
+  const risky = isRiskyGap(gap)
+  const hidden = gap.signals.filter((s) => CONCEALMENT_SIGNALS.has(s))
+  const notes = gap.signals.filter((s) => !CONCEALMENT_SIGNALS.has(s))
+  const lines = gap.lines.map((l) => (l.end && l.end !== l.start ? `${l.start}–${l.end}` : `${l.start}`)).join(', ')
+  const mentions = gap.mentions
+    .slice(0, 4)
+    .map((m) => `${m.file ?? ''}${m.line ? `:${m.line}` : ''}`)
+    .join(', ')
+
+  const mark = async (value: boolean): Promise<void> => {
+    setBusy(true)
+    try {
+      const err = await setFileReviewed(skill.id, gap.file, value)
+      if (err) toast('error', t(`review.error.${err}`))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <li className="gap" data-weight={gap.weight} data-risky={risky && !done ? 'true' : undefined} data-done={done ? 'true' : undefined}>
+      <div className="gap-head">
+        <code title={gap.file}>{gap.file}</code>
+        <span className="chip">{t(`gap.weight.${gap.weight}`)}</span>
+        {done && <span className="chip ok">{t('gap.reviewed')}</span>}
+      </div>
+      <dl className="gap-facts">
+        <dt>{t('gap.why')}</dt>
+        <dd>
+          {gap.reasons.length ? gap.reasons.map((r) => reasonLabel(r, t)).join(' · ') : t(`gap.outcome.${gap.outcome === 'skipped' || gap.outcome === 'failed' ? gap.outcome : 'partial'}`)}
+          {lines && <span className="faint"> · {t('gap.lines', { lines })}</span>}
+        </dd>
+        {mentions && (
+          <>
+            <dt>{t('gap.mentioned')}</dt>
+            <dd className="mono">{mentions}</dd>
+          </>
+        )}
+        <dt>{t('gap.checks')}</dt>
+        <dd>
+          {gap.unreadable
+            ? t('gap.unreadable')
+            : gap.signals.length === 0
+              ? t('gap.checksClean')
+              : [...hidden, ...notes].map((s) => t(`gap.signal.${s}`)).join(' · ')}
+          {risky && !done && <strong className="gap-risk"> {t('gap.riskyNote')}</strong>}
+        </dd>
+      </dl>
+      <div className="gap-actions">
+        <button type="button" className="btn small" onClick={() => showFile(gap.file)} disabled={gap.unreadable}>
+          {t('gap.view')}
+        </button>
+        {canMark && (
+          <button
+            type="button"
+            className={`btn small ${done ? 'ghost' : ''}`}
+            disabled={busy || !gap.sha256}
+            title={gap.sha256 ? t('gap.markHint') : t('gap.unreadable')}
+            onClick={() => void mark(!done)}
+          >
+            {done ? t('gap.unmark') : t('gap.mark')}
+          </button>
+        )}
+      </div>
+    </li>
   )
 }
 

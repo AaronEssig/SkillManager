@@ -1,6 +1,7 @@
 // Filtering, sorting and grouping of skills. Pure functions, shared by the
 // renderer (UI) and the main process (export).
 
+import { NO_REVIEWS, isRiskyGap, openGaps, type ReviewedHashes } from './coverage'
 import { SEVERITY_RANK } from './report'
 import type { ScanResult, SecurityStatus, Severity, Skill, SkillScope } from './types'
 
@@ -41,19 +42,36 @@ export const NO_PLUGIN = '__none__'
 export type SortKey = 'name' | 'risk' | 'modified' | 'size' | 'files' | 'agent'
 export type SortDir = 'asc' | 'desc'
 
-export function securityStatus(result: ScanResult | undefined): SecurityStatus {
+/**
+ * The verdict shown for a scan result.
+ *
+ * With coverage gaps kept separate (the default), a skill is
+ * - "danger" if SkillSpector says DO_NOT_INSTALL, or if a file that runs
+ *   (SKILL.md, scripts, hooks) was not fully inspected and hides content;
+ * - "caution" if the risk score is MEDIUM or higher without AE1;
+ * - "unverified" if files still need a look, or SkillSpector could not
+ *   finish for a reason not tied to a file;
+ * - "safe" otherwise.
+ * Older results and the "risk" mode keep SkillSpector's own verdict.
+ */
+export function securityStatus(result: ScanResult | undefined, reviewed: ReviewedHashes = NO_REVIEWS): SecurityStatus {
   if (!result) return 'not-scanned'
   if (result.status === 'error') return 'error'
-  switch (result.recommendation) {
-    case 'SAFE':
-      return 'safe'
-    case 'CAUTION':
-      return 'caution'
-    case 'DO_NOT_INSTALL':
-      return 'danger'
-    default:
-      return 'error'
+  const rec = result.recommendation
+  if (!rec) return 'error'
+  if (result.coverageMode !== 'separate') {
+    return rec === 'SAFE' ? 'safe' : rec === 'CAUTION' ? 'caution' : 'danger'
   }
+  if (rec === 'DO_NOT_INSTALL') return 'danger'
+  const open = openGaps(result.gaps, reviewed)
+  if (open.some(isRiskyGap)) return 'danger'
+  const elevated = result.severity ? result.severity !== 'LOW' : (result.score ?? 0) >= 21
+  if (rec === 'CAUTION' && elevated) return 'caution'
+  if (open.length) return 'unverified'
+  // CAUTION with a LOW score is SkillSpector failing closed on an incomplete
+  // analysis. Without a file to review, the skill stays unverified.
+  if (rec === 'CAUTION' && !result.gaps?.length) return 'unverified'
+  return 'safe'
 }
 
 export function isOutdated(skill: Skill, result: ScanResult | undefined): boolean {
@@ -85,6 +103,8 @@ export interface FilterContext {
   duplicates: Set<string>
   /** Ids matching the text search, or null if there is no search. */
   searchHits: Set<string> | null
+  /** Hashes of files the user reviewed. */
+  reviewed?: ReviewedHashes
 }
 
 export function matchesFilter(skill: Skill, f: SkillFilter, ctx: FilterContext): boolean {
@@ -96,7 +116,7 @@ export function matchesFilter(skill: Skill, f: SkillFilter, ctx: FilterContext):
     if (!f.plugins.includes(key)) return false
   }
   const result = ctx.results[skill.id]
-  if (f.statuses.length && !f.statuses.includes(securityStatus(result))) return false
+  if (f.statuses.length && !f.statuses.includes(securityStatus(result, ctx.reviewed))) return false
   if (f.minSeverity) {
     const max = maxFindingSeverity(result)
     if (!max || SEVERITY_RANK[max] < SEVERITY_RANK[f.minSeverity]) return false
@@ -163,7 +183,11 @@ export interface FacetCounts {
 }
 
 /** Counts for the filter sidebar. */
-export function facetCounts(skills: Skill[], results: Record<string, ScanResult | undefined>): FacetCounts {
+export function facetCounts(
+  skills: Skill[],
+  results: Record<string, ScanResult | undefined>,
+  reviewed: ReviewedHashes = NO_REVIEWS
+): FacetCounts {
   const agents = new Map<string, { name: string; count: number }>()
   const scopes = new Map<SkillScope, number>()
   const plugins = new Map<string, number>()
@@ -181,7 +205,7 @@ export function facetCounts(skills: Skill[], results: Record<string, ScanResult 
     s.scopes.forEach((sc) => inc(scopes, sc))
     inc(plugins, s.plugin?.name ?? NO_PLUGIN)
     const r = results[s.id]
-    inc(statuses, securityStatus(r))
+    inc(statuses, securityStatus(r, reviewed))
     if (r?.status === 'ok') new Set(r.findings.map((f) => f.category)).forEach((c) => inc(categories, c))
   }
   return { agents, scopes, plugins, statuses, categories }

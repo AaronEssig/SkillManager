@@ -17,7 +17,8 @@ export const DEFAULT_SETTINGS: Settings = {
     providerEnv: {},
     osvDbPath: '',
     concurrency: 2,
-    timeoutMinutes: 20
+    timeoutMinutes: 20,
+    coverageGapsAsRisk: false
   }
 }
 
@@ -79,7 +80,8 @@ export function normalizeSettings(raw: unknown): Settings {
       providerEnv,
       osvDbPath: str(s.osvDbPath, ''),
       concurrency: clampInt(s.concurrency, 1, 8, d.skillspector.concurrency),
-      timeoutMinutes: clampInt(s.timeoutMinutes, 1, 120, d.skillspector.timeoutMinutes)
+      timeoutMinutes: clampInt(s.timeoutMinutes, 1, 120, d.skillspector.timeoutMinutes),
+      coverageGapsAsRisk: s.coverageGapsAsRisk === true
     }
   }
 }

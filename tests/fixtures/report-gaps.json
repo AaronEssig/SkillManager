@@ -1,0 +1,108 @@
+{
+  "skill": { "name": "gappy", "path": "/tmp/gappy", "scanned_at": "2026-12-21T10:00:00Z" },
+  "execution_successful": true,
+  "risk_assessment": { "score": 10, "severity": "LOW", "recommendation": "CAUTION", "max_issue_severity": "MEDIUM" },
+  "analysis_completeness": {
+    "coverage_percent": 85.7,
+    "is_complete": false,
+    "status": "partial",
+    "ledger_exceptions": [
+      {
+        "outcome": "partial",
+        "phase": "reference_resolution",
+        "reason_code": "reference_missing",
+        "message": "A local path-like reference does not match any bundled artifact, such as a file the skill writes at runtime.",
+        "path": "SKILL.md",
+        "start_line": 28,
+        "end_line": 28,
+        "fatal": false
+      },
+      {
+        "outcome": "partial",
+        "phase": "static",
+        "reason_code": "static_parse_limit",
+        "message": "A security-relevant expression could not be fully resolved by the bounded static parser. SkillSpector reached a configured inspection limit. Check: brace characters.",
+        "path": "scripts/probe.sh",
+        "start_line": null,
+        "end_line": null,
+        "fatal": false,
+        "analyzers": ["static_patterns_tool_misuse"],
+        "parser_diagnostic": { "cause": "resource_limit", "start_line": 15, "end_line": 60 }
+      },
+      {
+        "outcome": "partial",
+        "phase": "static",
+        "reason_code": "static_parse_limit",
+        "message": "A security-relevant expression could not be fully resolved by the bounded static parser. SkillSpector could not determine this command or code fragment's boundaries.",
+        "path": "references/routing.md",
+        "fatal": false,
+        "parser_diagnostic": { "cause": "boundary_unresolved", "start_line": 3, "end_line": 9 }
+      },
+      {
+        "outcome": "skipped",
+        "phase": "static",
+        "reason_code": "OUTPUT_LIMIT",
+        "message": "The file was not inspected.",
+        "path": "assets/logo.png",
+        "fatal": false
+      },
+      {
+        "outcome": "partial",
+        "phase": "static",
+        "reason_code": "static_parse_limit",
+        "message": "Outside.",
+        "path": "../outside.md",
+        "fatal": false
+      }
+    ]
+  },
+  "issues": [
+    {
+      "id": "E1",
+      "category": "data-exfiltration",
+      "pattern": "External URL",
+      "severity": "MEDIUM",
+      "confidence": 0.8,
+      "location": { "file": "SKILL.md", "start_line": 5 }
+    }
+  ],
+  "suppressed": [
+    {
+      "id": "AE1",
+      "category": "analysis-evasion",
+      "pattern": "Incomplete referenced artifact analysis",
+      "severity": "HIGH",
+      "confidence": 1.0,
+      "location": { "file": "SKILL.md", "start_line": 41 },
+      "finding": "references/routing.md (partial)",
+      "evidence": {
+        "target_path": "references/routing.md",
+        "target_disposition": "partial",
+        "reasons": [
+          {
+            "reason_code": "static_parse_limit",
+            "message": "A security-relevant expression could not be fully resolved by the bounded static parser.",
+            "phase": "static"
+          }
+        ]
+      },
+      "occurrences": [
+        { "file": "SKILL.md", "start_line": 41 },
+        { "file": "SKILL.md", "start_line": 71 }
+      ],
+      "suppressed": true
+    },
+    {
+      "id": "AE1",
+      "category": "analysis-evasion",
+      "pattern": "Incomplete referenced artifact analysis",
+      "severity": "HIGH",
+      "confidence": 1.0,
+      "location": { "file": "SKILL.md", "start_line": 50 },
+      "finding": "scripts/probe.sh (partial)",
+      "suppressed": true
+    }
+  ],
+  "suppressed_count": 2,
+  "metadata": { "skillspector_version": "2.14.0", "llm_requested": false }
+}

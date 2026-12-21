@@ -1,9 +1,11 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import type { FileContent, SecretStatus } from '@shared/api'
+import type { FileContent, ReviewError, SecretStatus } from '@shared/api'
+import { COVERAGE_BASELINE_YAML, reportGaps } from '@shared/coverage'
 import { applySettingsPatch, type SettingsPatch } from '@shared/settings'
 import type {
   DiscoveryResult,
+  FileReview,
   QueueSnapshot,
   ScanEvent,
   ScanResult,
@@ -11,14 +13,15 @@ import type {
   Skill,
   SkillspectorStatus
 } from '@shared/types'
+import { assessGaps, hashFile, resolveInside } from './coverage'
 import { discoverSkills } from './discovery'
 import { buildLocations } from './discovery/locations'
 import { SecretStore, type Cipher } from './secrets'
 import { buildScanEnv } from './skillspector/env'
 import { locateSkillspector, loginShellPath } from './skillspector/locate'
 import { ScanQueue } from './skillspector/queue'
-import { scanSkill } from './skillspector/scan'
-import { ResultsStore, SettingsStore } from './store'
+import { baselineUnsupported, scanSkill } from './skillspector/scan'
+import { ResultsStore, ReviewsStore, SettingsStore, writeFileAtomic } from './store'
 
 export interface ServiceDeps {
   userDataDir: string
@@ -36,6 +39,7 @@ export class SkillManagerService {
   readonly settingsStore: SettingsStore
   readonly results: ResultsStore
   readonly secrets: SecretStore
+  readonly reviews: ReviewsStore
   private skills = new Map<string, Skill>()
   private lastDiscovery: DiscoveryResult | undefined
   private skillspector: SkillspectorStatus | null = null
@@ -46,6 +50,7 @@ export class SkillManagerService {
     this.settingsStore = new SettingsStore(path.join(deps.userDataDir, 'settings.json'))
     this.results = new ResultsStore(deps.userDataDir)
     this.secrets = new SecretStore(path.join(deps.userDataDir, 'secrets.json'), deps.cipher)
+    this.reviews = new ReviewsStore(path.join(deps.userDataDir, 'reviews.json'))
     this.queue = new ScanQueue(
       (id, signal) => this.runScanJob(id, signal),
       () => this.concurrency,
@@ -133,6 +138,21 @@ export class SkillManagerService {
     return this.queue.snapshot()
   }
 
+  private baselineWritten: Promise<string> | undefined
+
+  /** Writes the baseline that keeps AE1 out of the score, once per run. */
+  private baselineFile(): Promise<string> {
+    this.baselineWritten ??= (async () => {
+      const file = path.join(this.deps.userDataDir, 'skillspector', 'coverage-baseline.yaml')
+      await writeFileAtomic(file, COVERAGE_BASELINE_YAML)
+      return file
+    })().catch((err: unknown) => {
+      this.baselineWritten = undefined
+      throw err
+    })
+    return this.baselineWritten
+  }
+
   private async runScanJob(skillId: string, signal: AbortSignal): Promise<'done' | 'failed' | 'cancelled'> {
     const skill = this.skills.get(skillId)
     const exe = this.skillspector?.path
@@ -140,7 +160,7 @@ export class SkillManagerService {
     const settings = await this.getSettings()
     const secrets = settings.skillspector.mode === 'llm' ? await this.secrets.all() : {}
     const env = buildScanEnv(this.deps.env, settings.skillspector, secrets, await this.extraPathDirs())
-    const out = await scanSkill({
+    const request = {
       exe,
       skillId,
       target: skill.realPath,
@@ -148,12 +168,49 @@ export class SkillManagerService {
       mode: settings.skillspector.mode,
       env,
       timeoutMs: settings.skillspector.timeoutMinutes * 60_000,
-      signal
-    })
+      signal,
+      baseline: settings.skillspector.coverageGapsAsRisk ? undefined : await this.baselineFile()
+    }
+    let out = await scanSkill(request)
+    // SkillSpector versions without baselines: scan again the old way.
+    if (request.baseline && baselineUnsupported(out)) out = await scanSkill({ ...request, baseline: undefined })
     if (out.cancelled) return 'cancelled'
+    if (out.result.status === 'ok') {
+      out.result.gaps = await assessGaps(skill.realPath, reportGaps(out.raw), skill.files)
+    }
     await this.results.put(out.result, out.raw)
     this.deps.emit({ type: 'result', result: out.result })
     return out.result.status === 'ok' ? 'done' : 'failed'
+  }
+
+  // --- Reviews ------------------------------------------------------------
+
+  getReviews(): Promise<Record<string, FileReview>> {
+    return this.reviews.load()
+  }
+
+  /**
+   * Marks a file of a scanned skill as reviewed, or removes the mark. The
+   * mark is bound to the file's content at scan time; if the file changed
+   * since, the skill has to be scanned again first.
+   */
+  async setFileReviewed(
+    skillId: string,
+    file: string,
+    reviewed: boolean
+  ): Promise<{ reviews: Record<string, FileReview>; error?: ReviewError }> {
+    const skill = this.getSkill(skillId)
+    const gap = (await this.results.load())[skillId]?.gaps?.find((g) => g.file === file)
+    if (!gap?.sha256) return { reviews: await this.reviews.load(), error: 'not-scanned' }
+    if (!reviewed) return { reviews: await this.reviews.set(gap.sha256, null) }
+    const abs = await resolveInside(skill.realPath, file)
+    const current = abs ? await hashFile(abs).catch(() => undefined) : undefined
+    if (current !== gap.sha256) {
+      return { reviews: await this.reviews.load(), error: 'file-changed' }
+    }
+    return {
+      reviews: await this.reviews.set(gap.sha256, { file, skillName: skill.name, reviewedAt: new Date().toISOString() })
+    }
   }
 
   async getResults(): Promise<Record<string, ScanResult>> {

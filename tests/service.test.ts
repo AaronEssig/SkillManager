@@ -21,10 +21,13 @@ async function fakeCli(): Promise<string> {
   const js = path.join(dir, 'cli.cjs')
   await fs.writeFile(
     js,
-    `const fs=require('fs');const a=process.argv.slice(2);
+    `const fs=require('fs');const path=require('path');const a=process.argv.slice(2);
 if(a[0]==='--version'){console.log('SkillSpector v2.0.0');process.exit(0)}
 const t=a[a.length-1];const danger=t.includes('risky');
-process.stdout.write(fs.readFileSync(${JSON.stringify(FIXTURES)}+'/'+(danger?'report-danger.json':'report-safe.json'),'utf8'));
+fs.writeFileSync(path.join(__dirname,'args-'+path.basename(t)+'.json'),JSON.stringify(a));
+if(t.includes('oldcli')&&a.includes('--baseline')){console.error('Error: No such option: --baseline');process.exit(2)}
+const report=t.includes('gappy')?'report-gaps.json':danger?'report-danger.json':'report-safe.json';
+process.stdout.write(fs.readFileSync(${JSON.stringify(FIXTURES)}+'/'+report,'utf8'));
 process.exit(danger?1:0)`
   )
   if (process.platform === 'win32') {
@@ -38,12 +41,19 @@ process.exit(danger?1:0)`
   return exe
 }
 
-async function setup(): Promise<{ service: SkillManagerService; events: ScanEvent[]; userData: string; home: string }> {
+async function setup(extra: Record<string, string> = {}): Promise<{
+  service: SkillManagerService
+  events: ScanEvent[]
+  userData: string
+  home: string
+  cli: string
+}> {
   const home = await makeTree({
     '.claude/skills/tidy/SKILL.md': skillMd('tidy', 'Tidy things'),
     '.claude/skills/tidy/notes.txt': 'hello',
     '.agents/skills/risky-thing/SKILL.md': skillMd('risky-thing', 'Risky'),
-    '.agents/skills/risky-thing/run.py': 'print(1)'
+    '.agents/skills/risky-thing/run.py': 'print(1)',
+    ...extra
   })
   const userData = await fs.mkdtemp(path.join(os.tmpdir(), 'svc-data-'))
   const events: ScanEvent[] = []
@@ -55,8 +65,28 @@ async function setup(): Promise<{ service: SkillManagerService; events: ScanEven
     cipher: fakeCipher,
     emit: (e) => events.push(e)
   })
-  await service.updateSettings({ skillspector: { executablePath: await fakeCli() } })
-  return { service, events, userData, home }
+  const cli = await fakeCli()
+  await service.updateSettings({ skillspector: { executablePath: cli } })
+  return { service, events, userData, home, cli }
+}
+
+async function scanAndWait(service: SkillManagerService, events: ScanEvent[], ids: string[]): Promise<void> {
+  await service.checkSkillspector()
+  const before = events.length
+  await service.startScans(ids)
+  for (let i = 0; i < 100; i++) {
+    const done = events.slice(before).filter((e) => e.type === 'result').length
+    if (done >= ids.length) return
+    await new Promise((r) => setTimeout(r, 50))
+  }
+  throw new Error('Scans did not finish')
+}
+
+const GAPPY = {
+  '.claude/skills/gappy/SKILL.md': skillMd('gappy', 'Has files SkillSpector could not fully inspect'),
+  '.claude/skills/gappy/scripts/probe.sh': 'echo probe\n',
+  '.claude/skills/gappy/references/routing.md': '# Routing\n',
+  '.claude/skills/gappy/assets/logo.png': 'png'
 }
 
 describe('SkillManagerService', () => {
@@ -92,6 +122,71 @@ describe('SkillManagerService', () => {
     await service.shutdown()
     const reloaded = new ResultsStore(userData)
     expect(Object.keys(await reloaded.load()).sort()).toEqual([risky.id, tidy.id].sort())
+  })
+
+  it('keeps incomplete inspection out of the score and lists the files', async () => {
+    const { service, events, userData, cli } = await setup(GAPPY)
+    const { skills } = await service.discover()
+    const gappy = skills.find((s) => s.name === 'gappy')!
+    await scanAndWait(service, events, [gappy.id])
+
+    const args = JSON.parse(await fs.readFile(path.join(path.dirname(cli), 'args-gappy.json'), 'utf8')) as string[]
+    const baseline = args[args.indexOf('--baseline') + 1]
+    expect(args).toContain('--show-suppressed')
+    expect(baseline.startsWith(userData)).toBe(true)
+    expect(await fs.readFile(baseline, 'utf8')).toContain('id: "AE1"')
+
+    const r = (await service.getResults())[gappy.id]
+    expect(r.coverageMode).toBe('separate')
+    expect(r.gaps!.map((g) => [g.file, g.weight])).toEqual([
+      ['assets/logo.png', 'neutral'],
+      ['references/routing.md', 'low'],
+      ['scripts/probe.sh', 'high']
+    ])
+    expect(r.gaps!.every((g) => /^[a-f0-9]{64}$/.test(g.sha256 ?? ''))).toBe(true)
+  })
+
+  it('binds a review mark to the content of the file', async () => {
+    const { service, events, home } = await setup(GAPPY)
+    const { skills } = await service.discover()
+    const gappy = skills.find((s) => s.name === 'gappy')!
+    await scanAndWait(service, events, [gappy.id])
+    const gap = (await service.getResults())[gappy.id].gaps!.find((g) => g.file === 'references/routing.md')!
+
+    const marked = await service.setFileReviewed(gappy.id, 'references/routing.md', true)
+    expect(marked.error).toBeUndefined()
+    expect(marked.reviews[gap.sha256!]).toMatchObject({ file: 'references/routing.md', skillName: 'gappy' })
+
+    const unmarked = await service.setFileReviewed(gappy.id, 'references/routing.md', false)
+    expect(unmarked.reviews[gap.sha256!]).toBeUndefined()
+
+    await fs.writeFile(path.join(home, '.claude/skills/gappy/references/routing.md'), '# Changed\n')
+    const changed = await service.setFileReviewed(gappy.id, 'references/routing.md', true)
+    expect(changed.error).toBe('file-changed')
+    expect(Object.keys(changed.reviews)).toHaveLength(0)
+
+    expect((await service.setFileReviewed(gappy.id, 'SKILL.md', true)).error).toBe('not-scanned')
+  })
+
+  it('falls back to the old scan for SkillSpector versions without baselines', async () => {
+    const { service, events } = await setup({ '.claude/skills/oldcli/SKILL.md': skillMd('oldcli', 'Old CLI') })
+    const { skills } = await service.discover()
+    const old = skills.find((s) => s.name === 'oldcli')!
+    await scanAndWait(service, events, [old.id])
+    const r = (await service.getResults())[old.id]
+    expect(r.status).toBe('ok')
+    expect(r.coverageMode).toBe('risk')
+  })
+
+  it('counts incomplete inspection as risk when the setting asks for it', async () => {
+    const { service, events, cli } = await setup(GAPPY)
+    await service.updateSettings({ skillspector: { coverageGapsAsRisk: true } })
+    const { skills } = await service.discover()
+    const gappy = skills.find((s) => s.name === 'gappy')!
+    await scanAndWait(service, events, [gappy.id])
+    const args = JSON.parse(await fs.readFile(path.join(path.dirname(cli), 'args-gappy.json'), 'utf8')) as string[]
+    expect(args).not.toContain('--baseline')
+    expect((await service.getResults())[gappy.id].coverageMode).toBe('risk')
   })
 
   it('refuses to start scans without SkillSpector', async () => {

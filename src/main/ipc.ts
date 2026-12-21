@@ -37,6 +37,13 @@ export function registerIpc(service: SkillManagerService, appInfo: () => AppInfo
   handle(CH.getResults, () => service.getResults())
   handle(CH.getRawReport, (_e, id) => (isStr(id) ? service.results.getRaw(id) : null))
   handle(CH.clearResults, (_e, ids) => service.results.clear(ids === undefined ? undefined : strArray(ids)))
+  handle(CH.getReviews, () => service.getReviews())
+  handle(CH.setFileReviewed, async (_e, id, file, reviewed) => {
+    if (!isStr(id) || !isStr(file) || typeof reviewed !== 'boolean') {
+      return { reviews: await service.getReviews(), error: 'invalid' as const }
+    }
+    return service.setFileReviewed(id, file, reviewed)
+  })
 
   handle(CH.getSkillspectorStatus, () => service.getSkillspectorStatus())
   handle(CH.checkSkillspector, () => service.checkSkillspector())
@@ -106,6 +113,7 @@ export function registerIpc(service: SkillManagerService, appInfo: () => AppInfo
     if (!discovery) return { error: 'Nothing to export yet' }
     const skills = discovery.skills.filter((s) => wanted.size === 0 || wanted.has(s.id))
     const results = await service.getResults()
+    const reviewed = new Set(Object.keys(await service.getReviews()))
     const date = new Date().toISOString().slice(0, 10)
     const win = windowOf(e)
     const opts = {
@@ -116,7 +124,7 @@ export function registerIpc(service: SkillManagerService, appInfo: () => AppInfo
     if (res.canceled || !res.filePath) return {}
     try {
       await fs.mkdir(path.dirname(res.filePath), { recursive: true })
-      await writeFileAtomic(res.filePath, exportContent(fmt, skills, results))
+      await writeFileAtomic(res.filePath, exportContent(fmt, skills, results, undefined, reviewed))
       return { path: res.filePath }
     } catch (err) {
       return { error: err instanceof Error ? err.message : String(err) }

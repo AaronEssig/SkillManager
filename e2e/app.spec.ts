@@ -6,7 +6,10 @@ import path from 'node:path'
 const ROOT = path.resolve(__dirname, '..')
 const FIXTURES = path.join(ROOT, 'tests', 'fixtures')
 
-/** A stand-in for the SkillSpector CLI: skills whose path contains "risky" fail the check. */
+/**
+ * A stand-in for the SkillSpector CLI: skills whose path contains "risky" fail
+ * the check, "gappy" ones get a report with files it could not fully inspect.
+ */
 async function writeFakeSkillspector(dir: string): Promise<string> {
   const js = path.join(dir, 'fake-skillspector.cjs')
   await fs.writeFile(
@@ -16,7 +19,8 @@ const args = process.argv.slice(2)
 if (args[0] === '--version') { console.log('SkillSpector v9.9.9'); process.exit(0) }
 const target = args[args.length - 1]
 const danger = target.includes('risky')
-process.stdout.write(fs.readFileSync(${JSON.stringify(FIXTURES)} + '/' + (danger ? 'report-danger.json' : 'report-safe.json'), 'utf8'))
+const report = target.includes('gappy') ? 'report-gaps.json' : danger ? 'report-danger.json' : 'report-safe.json'
+process.stdout.write(fs.readFileSync(${JSON.stringify(FIXTURES)} + '/' + report, 'utf8'))
 process.exit(danger ? 1 : 0)
 `
   )
@@ -45,6 +49,16 @@ test.beforeAll(async () => {
   for (const name of ['tidy-notes', 'risky-sync']) {
     await fs.cp(path.join(FIXTURES, 'skills', name), path.join(skills, name), { recursive: true })
   }
+  const gappy = path.join(skills, 'gappy-docs')
+  for (const [rel, content] of Object.entries({
+    'SKILL.md': '---\nname: gappy-docs\ndescription: Routing notes with a helper script\n---\n# Gappy docs\n\nSee references/routing.md.\n',
+    'scripts/probe.sh': '#!/bin/sh\necho probe\n',
+    'references/routing.md': '# Routing\n\nHow requests are routed.\n',
+    'assets/logo.png': 'png'
+  })) {
+    await fs.mkdir(path.dirname(path.join(gappy, rel)), { recursive: true })
+    await fs.writeFile(path.join(gappy, rel), content)
+  }
   const exe = await writeFakeSkillspector(tmp)
   await fs.writeFile(
     path.join(userData, 'settings.json'),
@@ -70,7 +84,7 @@ test.afterAll(async () => {
 
 test('finds the installed skills and the scanner', async () => {
   await expect(win.getByRole('heading', { name: 'Your skills at a glance' })).toBeVisible()
-  await expect(win.getByText('2 skills from 1 agent in 1 folder')).toBeVisible()
+  await expect(win.getByText('3 skills from 1 agent in 1 folder')).toBeVisible()
   await expect(win.getByText('SkillSpector 9.9.9 ready')).toBeVisible()
 })
 
@@ -79,15 +93,16 @@ test('scans all skills and shows the verdicts', async () => {
   const legend = win.locator('.legend')
   await expect(legend.getByRole('button', { name: /Do not install\s*1/ })).toBeVisible()
   await expect(legend.getByRole('button', { name: /Safe\s*1/ })).toBeVisible()
+  await expect(legend.getByRole('button', { name: /Partly inspected\s*1/ })).toBeVisible()
   await expect(win.locator('.attention-row', { hasText: 'risky-sync' })).toBeVisible()
 })
 
 test('filters, searches and shows the findings of a skill', async () => {
   await win.getByRole('button', { name: /^Skills/ }).click()
-  await expect(win.getByText('2 of 2 skills')).toBeVisible()
+  await expect(win.getByText('3 of 3 skills')).toBeVisible()
 
   await win.getByRole('button', { name: 'Risky' }).click()
-  await expect(win.getByText('1 of 2 skills')).toBeVisible()
+  await expect(win.getByText('1 of 3 skills')).toBeVisible()
   await win.locator('.row', { hasText: 'risky-sync' }).click()
   await win.getByRole('tab', { name: /Security/ }).click()
   await expect(win.locator('.tag')).toContainText('Do not install')
@@ -95,8 +110,38 @@ test('filters, searches and shows the findings of a skill', async () => {
 
   await win.getByRole('button', { name: /^Reset/ }).click()
   await win.getByRole('searchbox').fill('checklist')
-  await expect(win.getByText('1 of 2 skills')).toBeVisible()
+  await expect(win.getByText('1 of 3 skills')).toBeVisible()
   await expect(win.locator('.row', { hasText: 'tidy-notes' })).toBeVisible()
+  await win.getByRole('searchbox').fill('')
+})
+
+test('lists files that were not fully inspected and marks them as reviewed', async () => {
+  await win.getByRole('button', { name: 'Partly inspected' }).first().click()
+  await expect(win.getByText('1 of 3 skills')).toBeVisible()
+  await win.locator('.row', { hasText: 'gappy-docs' }).click()
+  await win.getByRole('tab', { name: /Security/ }).click()
+  await expect(win.locator('.tag')).toContainText('Partly inspected')
+  const coverage = win.locator('.coverage')
+  await expect(coverage.getByRole('heading')).toContainText('Coverage 85.7%')
+  await expect(coverage.getByRole('heading')).toContainText('2 files to review')
+  await expect(coverage).toContainText('1 image or other asset was not inspected either')
+
+  const routing = coverage.locator('.gap', { hasText: 'references/routing.md' })
+  await expect(routing).toContainText('Reference')
+  await expect(routing).toContainText('SKILL.md:41, SKILL.md:71')
+  await routing.getByRole('button', { name: 'Mark as reviewed' }).click()
+  await expect(coverage.getByRole('heading')).toContainText('1 file to review')
+  await expect(routing.getByText('Reviewed', { exact: true })).toBeVisible()
+
+  const probe = coverage.locator('.gap', { hasText: 'scripts/probe.sh' })
+  await expect(probe).toContainText('Instructions or code')
+  await expect(probe).toContainText('The parser hit its size limit')
+  await probe.getByRole('button', { name: 'Mark as reviewed' }).click()
+  await expect(win.locator('.tag')).toContainText('Safe')
+
+  await routing.getByRole('button', { name: 'View file' }).click()
+  await expect(win.locator('pre.raw')).toContainText('How requests are routed.')
+  await win.getByRole('button', { name: /^Reset/ }).click()
 })
 
 test('switches the interface to German', async () => {
