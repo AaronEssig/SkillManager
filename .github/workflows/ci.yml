@@ -35,3 +35,32 @@ jobs:
       - name: End-to-end tests
         if: runner.os != 'Linux'
         run: npx playwright test --trace off
+
+  package-mac:
+    # Packages the Apple Silicon app the way the release does, checks its
+    # signature and runs the end-to-end tests against the packaged app.
+    name: Package and test on macOS
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Package the app without an installer
+        run: npx electron-builder --mac dir --arm64
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          # Only an ad-hoc signature is made: no certificate or secret is used,
+          # so signing is safe for pull requests from forks too.
+          CSC_FOR_PULL_REQUEST: 'true'
+      - name: Check the signature
+        run: |
+          app=$(ls -d release/*/mac-arm64/SkillManager.app)
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign -dv "$app" 2>&1 | grep "Signature=adhoc"
+          echo "SKILLMANAGER_E2E_EXECUTABLE=$PWD/$app/Contents/MacOS/SkillManager" >> "$GITHUB_ENV"
+      - name: End-to-end tests against the packaged app
+        run: npx playwright test --trace off

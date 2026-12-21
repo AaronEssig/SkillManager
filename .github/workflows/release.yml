@@ -9,8 +9,8 @@ name: Release
 #   tag when the draft is published.
 #
 # Publishing a draft creates its tag, which starts this workflow again; that
-# run sees the finished release and builds nothing. The builds are unsigned
-# unless signing secrets are added.
+# run sees the finished release and builds nothing. macOS builds get an ad-hoc
+# signature; Windows and Linux builds are unsigned.
 on:
   push:
     tags: ['v*']
@@ -83,6 +83,13 @@ jobs:
       - run: npm run ${{ matrix.script }}
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Check the macOS signatures
+        if: runner.os == 'macOS'
+        run: |
+          for app in release/*/mac*/SkillManager.app; do
+            codesign --verify --deep --strict --verbose=2 "$app"
+            codesign -dv "$app" 2>&1 | grep "Signature=adhoc"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: installers-${{ matrix.os }}

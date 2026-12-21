@@ -39,7 +39,7 @@ Lade das Installationsprogramm für dein System von der [Releases-Seite](https:/
 
 ### Die App zum ersten Mal öffnen
 
-Die Builds sind noch nicht signiert, deshalb warnen macOS und Windows beim ersten Start. Die Warnung betrifft die fehlende Signatur, nicht etwas, das in der App gefunden wurde. Lade SkillManager nur von der Releases-Seite oben herunter.
+Die Builds sind noch nicht mit einem Entwickler-Zertifikat signiert, deshalb warnen macOS und Windows beim ersten Start. Die Warnung betrifft die fehlende Signatur, nicht etwas, das in der App gefunden wurde. Lade SkillManager nur von der Releases-Seite oben herunter.
 
 **macOS 15 (Sequoia) und neuer**
 

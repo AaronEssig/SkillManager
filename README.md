@@ -39,7 +39,7 @@ Download the installer for your system from the [releases page](https://github.c
 
 ### Opening the app the first time
 
-The builds are not code-signed yet, so macOS and Windows warn you before the first start. The warning is about the missing signature, not about anything found in the app. Download SkillManager only from the releases page above.
+The builds are not signed with a developer certificate yet, so macOS and Windows warn you before the first start. The warning is about the missing signature, not about anything found in the app. Download SkillManager only from the releases page above.
 
 **macOS 15 (Sequoia) and newer**
 

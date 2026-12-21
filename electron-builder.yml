@@ -1,6 +1,5 @@
-# Packaging for macOS, Windows and Linux. Builds are unsigned unless signing
-# certificates are provided through electron-builder's usual environment
-# variables (CSC_LINK, CSC_KEY_PASSWORD, APPLE_ID, ...).
+# Packaging for macOS, Windows and Linux. macOS builds get an ad-hoc signature
+# (see mac.identity); Windows and Linux builds are unsigned.
 appId: io.github.aaronessig.skillmanager
 productName: SkillManager
 copyright: Copyright © 2026 Aaron Essig
@@ -18,6 +17,12 @@ artifactName: ${productName}-${version}-${os}-${arch}.${ext}
 mac:
   category: public.app-category.developer-tools
   icon: build/icon.png
+  # Ad-hoc signature: no certificate needed, but the app's signature stays
+  # valid, so macOS offers "Open Anyway" instead of calling the download
+  # damaged. With a Developer ID certificate, remove these two lines and
+  # enable notarization (hardened runtime is required for it).
+  identity: '-'
+  hardenedRuntime: false
   target:
     - target: dmg
       arch: [arm64, x64]
