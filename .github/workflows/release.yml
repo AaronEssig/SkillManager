@@ -1,17 +1,67 @@
 name: Release
 
-# Builds installers when a version tag (v1.2.3) is pushed and attaches them to a
-# draft GitHub release. The builds are unsigned unless signing secrets are added.
+# Builds the installers and attaches them to a draft GitHub release.
+#
+# Two ways to start it:
+# - push a version tag (v1.2.3), or
+# - run it by hand (Actions → Release → Run workflow) and enter the version.
+#   The draft release then points at the current commit; GitHub creates the
+#   tag when the draft is published.
+#
+# Publishing a draft creates its tag, which starts this workflow again; that
+# run sees the finished release and builds nothing. The builds are unsigned
+# unless signing secrets are added.
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Version tag, for example v0.1.0 (empty: v + the version in package.json)'
+        required: false
+        default: ''
 
 permissions:
   contents: write
 
 jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      skip: ${{ steps.tag.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Work out the tag
+        id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            tag="$GITHUB_REF_NAME"
+          elif [ -n "$INPUT_TAG" ]; then
+            tag="$INPUT_TAG"
+          else
+            tag="v$(node -p "require('./package.json').version")"
+          fi
+          if ! printf '%s' "$tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+            echo "::error::'$tag' is not a version tag like v1.2.3"
+            exit 1
+          fi
+          skip=false
+          assets=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets | length' 2>/dev/null || echo 0)
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$assets" -gt 0 ]; then
+            echo "Release $tag already has its installers; nothing to build."
+            skip=true
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
+
   build:
     name: Build for ${{ matrix.os }}
+    needs: prepare
+    if: needs.prepare.outputs.skip != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -44,14 +94,21 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: build
+    needs: [prepare, build]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
           path: dist
           merge-multiple: true
-      - name: Create draft release
+      - name: Attach the installers to the draft release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --draft --generate-notes --title "SkillManager $GITHUB_REF_NAME"
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --draft --generate-notes \
+              --target "$GITHUB_SHA" --title "SkillManager $TAG"
+          fi
