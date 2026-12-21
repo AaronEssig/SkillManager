@@ -1,0 +1,66 @@
+import { useMemo } from 'react'
+import { duplicateNames, filterSkills, sortSkills } from '@shared/filters'
+import { createSkillSearch } from '@shared/search'
+import type { JobState, Skill } from '@shared/types'
+import { useStore } from './store'
+
+const EMPTY: Skill[] = []
+
+export function useSkills(): Skill[] {
+  return useStore((s) => s.discovery?.skills ?? EMPTY)
+}
+
+export function useDuplicates(): Set<string> {
+  const skills = useSkills()
+  return useMemo(() => duplicateNames(skills), [skills])
+}
+
+/** Skills after search, filters and sorting. */
+export function useVisibleSkills(): Skill[] {
+  const skills = useSkills()
+  const results = useStore((s) => s.results)
+  const query = useStore((s) => s.query)
+  const filter = useStore((s) => s.filter)
+  const sortKey = useStore((s) => s.sortKey)
+  const sortDir = useStore((s) => s.sortDir)
+  const duplicates = useDuplicates()
+  const search = useMemo(() => createSkillSearch(skills), [skills])
+
+  return useMemo(() => {
+    const hits = search.search(query)
+    const filtered = filterSkills(skills, filter, {
+      results,
+      duplicates,
+      searchHits: hits ? new Set(hits) : null
+    })
+    if (hits && sortKey === 'name' && sortDir === 'asc') {
+      // With a search and the default sort, show the best matches first.
+      const rank = new Map(hits.map((id, i) => [id, i]))
+      return [...filtered].sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0))
+    }
+    return sortSkills(filtered, sortKey, sortDir, results)
+  }, [skills, results, query, filter, sortKey, sortDir, duplicates, search])
+}
+
+export function useJobState(skillId: string): JobState | undefined {
+  return useStore((s) => s.queue.jobs.find((j) => j.skillId === skillId)?.state)
+}
+
+export function formatBytes(n: number): string {
+  if (n < 1024) return `${n} B`
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`
+  return `${(n / 1024 / 1024).toFixed(1)} MB`
+}
+
+export function formatDate(ms: number | string, lang: string): string {
+  const d = typeof ms === 'string' ? new Date(ms) : new Date(ms)
+  if (Number.isNaN(d.getTime()) || d.getTime() === 0) return '–'
+  return d.toLocaleString(lang === 'de' ? 'de-DE' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' })
+}
+
+export function shortPath(p: string, home: string | undefined): string {
+  if (home && (p === home || p.startsWith(home + '/') || p.startsWith(home + '\\'))) {
+    return '~' + p.slice(home.length).replace(/\\/g, '/')
+  }
+  return p
+}
