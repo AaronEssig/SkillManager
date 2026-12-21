@@ -106,9 +106,24 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.prepare.outputs.tag }}
         run: |
+          # The artifacts keep the version folder (dist/1.2.3/...), so collect
+          # the installers from every level.
+          files=()
+          while IFS= read -r -d '' f; do files+=("$f"); done < <(
+            find dist -type f \( -name '*.dmg' -o -name '*.zip' -o -name '*.exe' -o -name '*.AppImage' \) -print0 | sort -z)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::No installers found in the build artifacts"
+            exit 1
+          fi
+          printf 'Attaching %s\n' "${files[@]}"
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+            # A draft started by hand points at the commit that was just built.
+            draft=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)
+            if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "$draft" = "true" ]; then
+              gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
+            fi
+            gh release upload "$TAG" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
           else
-            gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --draft --generate-notes \
+            gh release create "$TAG" "${files[@]}" --repo "$GITHUB_REPOSITORY" --draft --generate-notes \
               --target "$GITHUB_SHA" --title "SkillManager $TAG"
           fi

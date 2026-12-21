@@ -34,6 +34,8 @@ win:
     - target: portable
       arch: [x64]
 nsis:
+  # One installer per architecture instead of an extra combined one.
+  buildUniversalInstaller: false
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
