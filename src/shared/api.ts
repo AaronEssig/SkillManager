@@ -1,0 +1,88 @@
+// The API the preload script exposes to the renderer as `window.skillManager`.
+
+import type { SettingsPatch } from './settings'
+import type {
+  AppInfo,
+  DiscoveryResult,
+  ExportFormat,
+  QueueSnapshot,
+  ScanEvent,
+  ScanResult,
+  Settings,
+  SkillspectorStatus
+} from './types'
+
+export interface FileContent {
+  content: string
+  truncated: boolean
+  binary: boolean
+  size: number
+}
+
+export interface SecretStatus {
+  /** False when the OS offers no secure storage; keys are then not saved. */
+  available: boolean
+  stored: Record<string, boolean>
+}
+
+export interface SkillManagerApi {
+  getAppInfo(): Promise<AppInfo>
+  getSettings(): Promise<Settings>
+  updateSettings(patch: SettingsPatch): Promise<Settings>
+
+  discover(): Promise<DiscoveryResult>
+
+  getResults(): Promise<Record<string, ScanResult>>
+  getRawReport(skillId: string): Promise<unknown>
+  clearResults(skillIds?: string[]): Promise<void>
+
+  getSkillspectorStatus(): Promise<SkillspectorStatus | null>
+  checkSkillspector(): Promise<SkillspectorStatus>
+  startScans(skillIds: string[]): Promise<{ started: number; error?: string }>
+  cancelScans(skillIds?: string[]): Promise<void>
+  getQueue(): Promise<QueueSnapshot>
+  onScanEvent(callback: (event: ScanEvent) => void): () => void
+
+  readSkillFile(skillId: string, relPath: string): Promise<FileContent>
+  revealSkill(skillId: string): Promise<void>
+  openSkillFile(skillId: string): Promise<{ error?: string }>
+  trashSkill(skillId: string, originPath: string): Promise<{ trashed: boolean; error?: string }>
+
+  pickFolder(): Promise<string | null>
+  pickFile(): Promise<string | null>
+  exportReport(format: ExportFormat, skillIds: string[]): Promise<{ path?: string; error?: string }>
+
+  getSecretStatus(): Promise<SecretStatus>
+  setSecret(envName: string, value: string | null): Promise<SecretStatus>
+
+  copyText(text: string): Promise<void>
+  openExternal(url: string): Promise<void>
+}
+
+/** IPC channel names. */
+export const CH = {
+  getAppInfo: 'app:info',
+  getSettings: 'settings:get',
+  updateSettings: 'settings:update',
+  discover: 'skills:discover',
+  getResults: 'results:get',
+  getRawReport: 'results:raw',
+  clearResults: 'results:clear',
+  getSkillspectorStatus: 'skillspector:status',
+  checkSkillspector: 'skillspector:check',
+  startScans: 'scan:start',
+  cancelScans: 'scan:cancel',
+  getQueue: 'scan:queue',
+  scanEvent: 'scan:event',
+  readSkillFile: 'skill:readFile',
+  revealSkill: 'skill:reveal',
+  openSkillFile: 'skill:open',
+  trashSkill: 'skill:trash',
+  pickFolder: 'dialog:folder',
+  pickFile: 'dialog:file',
+  exportReport: 'export:report',
+  getSecretStatus: 'secrets:status',
+  setSecret: 'secrets:set',
+  copyText: 'clipboard:copy',
+  openExternal: 'shell:openExternal'
+} as const
