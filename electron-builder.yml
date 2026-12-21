@@ -1,0 +1,49 @@
+# Packaging for macOS, Windows and Linux. Builds are unsigned unless signing
+# certificates are provided through electron-builder's usual environment
+# variables (CSC_LINK, CSC_KEY_PASSWORD, APPLE_ID, ...).
+appId: io.github.aaronessig.skillmanager
+productName: SkillManager
+copyright: Copyright © 2026 Aaron Essig
+directories:
+  buildResources: build
+  output: release/${version}
+files:
+  - out/**
+  - package.json
+  - LICENSE
+  - '!**/*.map'
+asar: true
+artifactName: ${productName}-${version}-${os}-${arch}.${ext}
+
+mac:
+  category: public.app-category.developer-tools
+  icon: build/icon.png
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+    - target: zip
+      arch: [arm64, x64]
+dmg:
+  artifactName: ${productName}-${version}-mac-${arch}.${ext}
+
+win:
+  icon: build/icon.png
+  target:
+    - target: nsis
+      arch: [x64, arm64]
+    - target: portable
+      arch: [x64]
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  artifactName: ${productName}-${version}-win-${arch}-setup.${ext}
+portable:
+  artifactName: ${productName}-${version}-win-${arch}-portable.${ext}
+
+linux:
+  icon: build/icon.png
+  category: Development
+  target: [AppImage]
+
+publish: null

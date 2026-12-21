@@ -88,7 +88,11 @@ export function Overview(): ReactElement {
           <h1>{t('overview.title')}</h1>
           <p>
             {discovery
-              ? t('overview.summary', { skills: skills.length, agents: stats.agents.length, locations: usedLocations })
+              ? t('overview.summary', {
+                  skills: t('n.skills', { count: skills.length }),
+                  agents: t('n.agents', { count: stats.agents.length }),
+                  locations: t('n.folders', { count: usedLocations })
+                })
               : t('common.rescanning')}
           </p>
         </header>
