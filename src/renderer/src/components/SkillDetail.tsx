@@ -68,7 +68,9 @@ function Header({ skill, result }: { skill: Skill; result: ScanResult | undefine
   const ssFound = useStore((s) => s.skillspector?.found ?? false)
   const job = useJobState(skill.id)
   const busy = job === 'queued' || job === 'running'
-  const trashOrigin = skill.origins.find((o) => o.scope !== 'plugin')
+  const trashable = skill.origins.filter((o) => o.scope !== 'plugin')
+  // With several folders the user picks one in the details tab.
+  const trashOrigin = trashable.length === 1 ? trashable[0] : undefined
 
   return (
     <div className="detail-head">
@@ -112,16 +114,8 @@ function Header({ skill, result }: { skill: Skill; result: ScanResult | undefine
           type="button"
           className="btn small ghost danger"
           disabled={!trashOrigin}
-          title={trashOrigin ? undefined : t('detail.trashPlugin')}
-          onClick={async () => {
-            if (!trashOrigin) return
-            const res = await window.skillManager.trashSkill(skill.id, trashOrigin.path)
-            if (res.error) toast('error', res.error)
-            else if (res.trashed) {
-              toast('info', t('detail.trashed'))
-              await discover()
-            }
-          }}
+          title={trashOrigin ? undefined : t(trashable.length > 1 ? 'detail.trashPick' : 'detail.trashPlugin')}
+          onClick={() => trashOrigin && void trashFolder(skill.id, trashOrigin.path, toast, t, discover)}
         >
           <IconTrash size={14} />
           {t('detail.trash')}
@@ -131,10 +125,25 @@ function Header({ skill, result }: { skill: Skill; result: ScanResult | undefine
   )
 }
 
+type Toast = ReturnType<typeof useStore.getState>['toast']
+type T = ReturnType<typeof useT>
+
+async function trashFolder(skillId: string, folder: string, toast: Toast, t: T, discover: () => Promise<void>): Promise<void> {
+  const res = await window.skillManager.trashSkill(skillId, folder)
+  if (res.error) toast('error', res.error)
+  else if (res.trashed) {
+    toast('info', t('detail.trashed'))
+    await discover()
+  }
+}
+
 function DetailsTab({ skill }: { skill: Skill }): ReactElement {
   const t = useT()
   const lang = useLang()
   const home = useStore((s) => s.appInfo?.homeDir)
+  const toast = useStore((s) => s.toast)
+  const discover = useStore((s) => s.discover)
+  const severalTrashable = skill.origins.filter((o) => o.scope !== 'plugin').length > 1
   const extra = Object.entries(skill.frontmatter).filter(([k]) => !SHOWN_KEYS.has(k))
 
   return (
@@ -157,6 +166,22 @@ function DetailsTab({ skill }: { skill: Skill }): ReactElement {
                   <code title={o.path}>{shortPath(o.path, home)}</code>
                   <span className="chip">{t(`scope.${o.scope}`)}</span>
                   {o.isSymlink && <span className="chip">{t('detail.symlink')}</span>}
+                  {o.realPath && o.realPath !== skill.realPath && (
+                    <span className="chip" title={t('detail.copyHint')}>
+                      {t('detail.copy')}
+                    </span>
+                  )}
+                  {severalTrashable && o.scope !== 'plugin' && (
+                    <button
+                      type="button"
+                      className="btn small ghost danger"
+                      aria-label={t('detail.trashFolder')}
+                      title={t('detail.trashFolder')}
+                      onClick={() => void trashFolder(skill.id, o.path, toast, t, discover)}
+                    >
+                      <IconTrash size={13} />
+                    </button>
+                  )}
                 </div>
               ))}
             </div>

@@ -177,6 +177,45 @@ describe('discoverSkills', () => {
     expect(s.dirPath).toBe(path.join(shared, 'shared-skill'))
   })
 
+  it('merges identical copies of a skill installed for two agents', async () => {
+    const files = {
+      'cloudflare/SKILL.md': skillMd('cloudflare', 'Cloudflare platform'),
+      'cloudflare/references/workers.md': '# Workers\n'
+    }
+    const gemini = await makeTree(files)
+    const copilot = await makeTree(files)
+    const res = await discoverSkills([
+      loc(gemini, { id: 'gemini', agentId: 'gemini-cli', agentName: 'Gemini CLI' }),
+      loc(copilot, { id: 'copilot', agentId: 'github-copilot', agentName: 'GitHub Copilot' })
+    ])
+    expect(res.skills).toHaveLength(1)
+    const s = res.skills[0]
+    expect(s.agentNames.sort()).toEqual(['Gemini CLI', 'GitHub Copilot'])
+    expect(s.origins.map((o) => o.path).sort()).toEqual(
+      [path.join(gemini, 'cloudflare'), path.join(copilot, 'cloudflare')].sort()
+    )
+    // The id and the primary folder do not depend on the order of the locations.
+    const reversed = await discoverSkills([
+      loc(copilot, { id: 'copilot', agentId: 'github-copilot', agentName: 'GitHub Copilot' }),
+      loc(gemini, { id: 'gemini', agentId: 'gemini-cli', agentName: 'Gemini CLI' })
+    ])
+    expect(reversed.skills[0].id).toBe(s.id)
+    expect(reversed.skills[0].realPath).toBe(s.realPath)
+    // Each origin keeps its own real folder.
+    expect(new Set(s.origins.map((o) => o.realPath)).size).toBe(2)
+  })
+
+  it('keeps copies with different content apart', async () => {
+    const gemini = await makeTree({ 'wrangler/SKILL.md': skillMd('wrangler', 'Wrangler', '', 'Version 1') })
+    const copilot = await makeTree({ 'wrangler/SKILL.md': skillMd('wrangler', 'Wrangler', '', 'Version 2') })
+    const res = await discoverSkills([
+      loc(gemini, { id: 'gemini', agentId: 'gemini-cli', agentName: 'Gemini CLI' }),
+      loc(copilot, { id: 'copilot', agentId: 'github-copilot', agentName: 'GitHub Copilot' })
+    ])
+    expect(res.skills).toHaveLength(2)
+    expect(res.skills.map((s) => s.agentNames)).toEqual(expect.arrayContaining([['Gemini CLI'], ['GitHub Copilot']]))
+  })
+
   it('marks missing and disabled locations', async () => {
     const root = await makeTree({ 'x/SKILL.md': skillMd('x', 'X') })
     const res = await discoverSkills([

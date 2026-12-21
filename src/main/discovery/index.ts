@@ -45,6 +45,7 @@ export async function discoverSkills(
     }
   })
 
+  // A skill reached through several links is one skill.
   const byReal = new Map<string, Skill>()
   for (const skill of read) {
     if (!skill) continue
@@ -53,7 +54,23 @@ export async function discoverSkills(
     else byReal.set(skill.realPath, skill)
   }
 
-  const skills = [...byReal.values()].sort(
+  // Copies with the same name and the same content (for example one per
+  // agent) are one skill too. The copy with the smallest real path is the
+  // primary one, so the id does not depend on the order of the locations.
+  const byContent = new Map<string, Skill>()
+  const merged: Skill[] = []
+  for (const skill of [...byReal.values()].sort((a, b) => a.realPath.localeCompare(b.realPath))) {
+    const key = skill.filesTruncated ? undefined : `${skill.name}\0${skill.fingerprint}`
+    const existing = key ? byContent.get(key) : undefined
+    if (existing) {
+      mergeOrigin(existing, skill)
+      continue
+    }
+    if (key) byContent.set(key, skill)
+    merged.push(skill)
+  }
+
+  const skills = merged.sort(
     (a, b) => a.name.localeCompare(b.name) || a.realPath.localeCompare(b.realPath)
   )
   return {

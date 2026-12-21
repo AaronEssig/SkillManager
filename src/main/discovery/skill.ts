@@ -56,6 +56,7 @@ export async function readSkill(
     agentName: location.agentName,
     scope: location.scope,
     path: dir,
+    realPath,
     isSymlink,
     projectPath: location.projectPath
   }

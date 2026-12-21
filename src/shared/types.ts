@@ -36,6 +36,11 @@ export interface SkillOrigin {
   scope: SkillScope
   /** The skill folder as found (may be a symlink). */
   path: string
+  /**
+   * The folder with all symlinks resolved. Differs from the skill's realPath
+   * when this origin is a separate copy with the same content.
+   */
+  realPath?: string
   isSymlink: boolean
   projectPath?: string
 }
