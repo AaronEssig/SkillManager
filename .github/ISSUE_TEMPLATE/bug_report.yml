@@ -1,0 +1,95 @@
+name: Report a bug
+description: Something in SkillManager does not work as it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. You can write in English or German.
+
+        **Security problems** (running a skill's code, leaking data, deleting files without asking) please report privately through [private vulnerability reporting](https://github.com/AaronEssig/SkillManager/security/advisories/new), not here.
+
+        Problems with SkillSpector's own findings belong to the [SkillSpector project](https://github.com/NVIDIA/SkillSpector/issues).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Describe what you saw. Include the exact error message if there was one.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Skills
+        2. Select the skill "..."
+        3. Click "Scan"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect instead?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: SkillManager version
+      description: Shown in Settings under "About".
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - macOS (Apple Silicon)
+        - macOS (Intel)
+        - Windows (x64)
+        - Windows (Arm)
+        - Linux
+    validations:
+      required: true
+  - type: input
+    id: os-version
+    attributes:
+      label: Operating system version
+      placeholder: "macOS 15.2, Windows 11 24H2, Ubuntu 24.04"
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where does it happen?
+      options:
+        - Installing or starting the app
+        - Finding skills (missing, duplicated or wrong skills)
+        - Search and filters
+        - Security scans with SkillSpector
+        - Skill details or file viewer
+        - Settings
+        - Export
+        - Somewhere else
+    validations:
+      required: true
+  - type: input
+    id: skillspector
+    attributes:
+      label: SkillSpector version and scan mode
+      description: Only for scan problems. Shown in Settings under "Security scanner".
+      placeholder: "2.14.0, static analysis"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error output or screenshots
+      description: Paste error text or drag screenshots here. Please remove your user name from paths and never paste API keys.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: I searched the existing issues and this is not a duplicate.
+          required: true
+        - label: I removed private information (API keys, private paths or skill contents) from this report.
+          required: true

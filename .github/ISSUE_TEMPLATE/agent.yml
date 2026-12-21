@@ -1,0 +1,71 @@
+name: Add or fix an agent
+description: An agent is missing, or SkillManager looks in the wrong folder for its skills.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        SkillManager finds skills by looking in each agent's skill folders. The list is in [`src/shared/agents.ts`](https://github.com/AaronEssig/SkillManager/blob/main/src/shared/agents.ts). You can write in English or German.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What should change?
+      options:
+        - Add a new agent
+        - Fix the folders of an agent that is already listed
+    validations:
+      required: true
+  - type: input
+    id: name
+    attributes:
+      label: Agent name
+      placeholder: "Foo Code"
+    validations:
+      required: true
+  - type: input
+    id: website
+    attributes:
+      label: Agent website or repository
+      placeholder: "https://..."
+  - type: textarea
+    id: global
+    attributes:
+      label: Skill folders in the home folder
+      description: One per line. Use `~` for the home folder. Mention it if a folder differs between macOS, Windows and Linux.
+      placeholder: |
+        ~/.foo/skills
+    validations:
+      required: true
+  - type: textarea
+    id: project
+    attributes:
+      label: Skill folders inside a project
+      description: One per line, relative to the project root. Leave empty if the agent has none.
+      placeholder: |
+        .foo/skills
+  - type: input
+    id: docs
+    attributes:
+      label: Link to the documentation that shows these folders
+      description: A page of the agent's own documentation is best. A link to its source code also works.
+    validations:
+      required: true
+  - type: dropdown
+    id: shared
+    attributes:
+      label: Does the agent also read the shared `~/.agents/skills` folder?
+      options:
+        - "Yes"
+        - "No"
+        - I don't know
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else?
+      description: For example plugins or extensions that bring their own skills, or a different skill format.
+  - type: checkboxes
+    id: pr
+    attributes:
+      label: Contribution
+      options:
+        - label: I would like to open a pull request for this myself.

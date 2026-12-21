@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/AaronEssig/SkillManager/security/advisories/new
+    about: Please report security problems privately, not as a public issue.
+  - name: Problem with SkillSpector's findings
+    url: https://github.com/NVIDIA/SkillSpector/issues
+    about: Wrong or missing findings come from SkillSpector itself. Please report them to the SkillSpector project.
