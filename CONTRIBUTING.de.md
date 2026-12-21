@@ -9,6 +9,7 @@ Fehlerberichte, fehlende Agents, Übersetzungen und Code sind willkommen. Diese 
 - **Sicherheitsproblem gefunden?** Bitte kein öffentliches Issue eröffnen, sondern [SECURITY.md](SECURITY.md) folgen.
 - **Fehler oder fehlenden Agent gefunden?** Eröffne ein Issue mit der passenden Vorlage, dann sind die Angaben zum Nachstellen von Anfang an da.
 - **Größere Änderung geplant?** Eröffne zuerst ein Issue und beschreibe, was du ändern willst und warum. So arbeitet niemand an etwas, das nicht passt.
+- **Bitte halte dich an den [Verhaltenskodex](CODE_OF_CONDUCT.md)** (auf Englisch), in Issues, Pull Requests und überall sonst im Projekt.
 
 ## Projekt einrichten
 

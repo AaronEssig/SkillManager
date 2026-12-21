@@ -9,6 +9,7 @@ Bug reports, missing agents, translations and code are all welcome. This page ex
 - **Found a security problem?** Please do not open a public issue. Follow [SECURITY.md](SECURITY.md) instead.
 - **Found a bug or a missing agent?** Open an issue with the matching template, so the details needed to reproduce it are there from the start.
 - **Planning a bigger change?** Open an issue first and describe what you want to change and why. That avoids work on something that does not fit.
+- **Please follow the [code of conduct](CODE_OF_CONDUCT.md)** in issues, pull requests and everywhere else in the project.
 
 ## Set up the project
 
