@@ -1,1 +1,126 @@
 # SkillManager
+
+**See every AI agent skill installed on your computer, search and filter them, and check them for security problems with [NVIDIA SkillSpector](https://github.com/NVIDIA/SkillSpector).**
+
+SkillManager is a desktop app for macOS and Windows (Linux works too). It finds the `SKILL.md` skills of Claude Code, Codex, Gemini CLI, Cursor, GitHub Copilot, OpenCode and many other agents, shows them in one list and runs SkillSpector on them with one click.
+
+[Deutsche Version](README.de.md)
+
+![Overview with security verdicts](docs/screenshots/overview.png)
+
+## Features
+
+- **One list for all agents.** Skills from user folders, plugins, your project folders and any other folder you add. Skills reached through several folders or links appear once.
+- **Search** across names, descriptions, the full `SKILL.md` text, paths, plugins and allowed tools.
+- **Filters that combine:** verdict, agent, installed as (user / project / plugin / custom), plugin, worst finding severity, minimum risk score, finding category, contains scripts, format problems, duplicate names, changed since the last scan. Quick filters for the common cases.
+- **Security scans with SkillSpector** for one skill, a selection, the filtered list or everything, several in parallel. Results are saved and marked when a skill changes after its scan.
+- **Findings you can act on:** severity, location (file and line), why it matters, how to fix it, the code, and the full JSON report.
+- **Format check** against the [Agent Skills specification](https://agentskills.io) (frontmatter, name, description).
+- **Skill details:** description, agents, folders, plugin, license, allowed tools, rendered and raw `SKILL.md`, and a file viewer. Files are only displayed, never run.
+- **Export** the list with verdicts as JSON, CSV or Markdown.
+- **Actions:** show in folder, open `SKILL.md` in your editor, copy the path, move a skill to the trash (with confirmation).
+- English and German, light and dark theme.
+
+![Findings of a risky skill](docs/screenshots/security.png)
+
+## Supported agents
+
+Claude Code (skills and plugins), shared `~/.agents/skills`, OpenAI Codex, Gemini CLI, Antigravity, Cursor, GitHub Copilot, OpenCode, Kiro, Pi, Factory Droid, Continue, OpenClaw, Hermes Agent, Trae, CodeBuddy, Cortex Code, IBM Bob, AiderDesk, Kode, Lingma and Neovate. Every folder can be switched off in the settings, and you can add your own folders.
+
+The folder list follows the agents' documentation and the agent table of the open-source [`skills` CLI](https://github.com/vercel-labs/skills). If an agent is missing or a path is wrong, please open an issue.
+
+## Install
+
+Download the installer for your system from the [releases page](https://github.com/AaronEssig/SkillManager/releases):
+
+- **macOS:** `SkillManager-<version>-mac-arm64.dmg` (Apple Silicon) or `-x64.dmg` (Intel).
+- **Windows:** `SkillManager-<version>-win-x64-setup.exe` (installer) or `-portable.exe` (no installation).
+- **Linux:** `SkillManager-<version>-linux-x86_64.AppImage`.
+
+The builds are not code-signed yet. On macOS, open the app the first time with right-click → *Open*. On Windows, SmartScreen may ask you to confirm with *More info* → *Run anyway*.
+
+## Set up SkillSpector
+
+SkillManager does not include SkillSpector. Install it once; the app then finds it automatically (or you choose the program in the settings). SkillSpector needs Python 3.13.
+
+With [uv](https://docs.astral.sh/uv/getting-started/installation/) (recommended):
+
+```bash
+uv tool install --python 3.13 skillspector
+```
+
+This installs SkillSpector as a standalone command in its own environment; uv downloads Python 3.13 if you do not have it.
+
+Or with [pipx](https://pipx.pypa.io/):
+
+```bash
+pipx install --python python3.13 skillspector
+```
+
+This does the same with pipx, using a Python 3.13 that is already installed.
+
+Then click *Check again* in SkillManager.
+
+### Static and LLM analysis
+
+- **Static analysis** (default) runs on your computer and needs no account. SkillSpector looks up the names and versions of the skill's dependencies on [OSV.dev](https://osv.dev); set an offline OSV database folder in the settings to avoid that.
+- **Static + LLM analysis** adds a semantic review by a language model. The skill's files are sent to the provider you choose (NVIDIA Build, Anthropic, OpenAI, Azure OpenAI, Gemini on Google Cloud, AWS Bedrock, MiniMax, a local Ollama, any OpenAI-compatible endpoint, or a locally signed-in Claude, Gemini or OpenCode CLI). API keys are stored with your operating system's secure storage and are only passed to the scan process.
+
+## Privacy and safety
+
+- SkillManager reads skill folders; it never runs a skill's scripts.
+- `SKILL.md` is rendered without HTML, remote images are not loaded and links open in your browser.
+- Nothing leaves your computer except what SkillSpector sends during a scan (see above).
+- Skills are only moved to the trash after you confirm, and plugin skills cannot be removed this way (uninstall the plugin instead).
+- Settings and scan results are stored in the app's user data folder, shown in the settings.
+
+## Legal notes
+
+- SkillManager is open source under the [MIT license](LICENSE).
+- [NVIDIA SkillSpector](https://github.com/NVIDIA/SkillSpector) is open source under the Apache-2.0 license. SkillManager does not contain or redistribute it; it runs the copy you install yourself.
+- SkillManager is an independent project. It is not affiliated with, endorsed by or sponsored by NVIDIA. NVIDIA and SkillSpector are trademarks of NVIDIA Corporation and are used here only to name the tool SkillManager works with. The same applies to the names of the agents listed above.
+- SkillSpector's verdicts are automated estimates. A "Safe" verdict is not a guarantee.
+
+## Development
+
+You need Node.js 22.12 or newer.
+
+```bash
+npm install
+```
+
+Installs the dependencies, including Electron.
+
+```bash
+npm run dev
+```
+
+Starts the app with live reload.
+
+```bash
+npm test
+```
+
+Runs the unit tests. Set `SKIP_REAL_SKILLSPECTOR=1` to skip the test that calls a real SkillSpector installation.
+
+```bash
+npm run test:e2e
+```
+
+Builds the app and runs the end-to-end tests with Playwright (on Linux without a display, prefix the command with `xvfb-run -a`).
+
+```bash
+npm run typecheck
+```
+
+Checks the TypeScript types.
+
+```bash
+npm run dist:mac
+```
+
+Builds the macOS installers into `release/`. Use `dist:win` for Windows and `dist:linux` for Linux.
+
+Two environment variables help with testing: `SKILLMANAGER_HOME` makes the app look for skills below another home folder, and `SKILLMANAGER_USER_DATA` stores settings and results in another folder.
+
+The design and the reasons behind it are in [docs/design.md](docs/design.md).

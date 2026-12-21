@@ -30,7 +30,8 @@ Goals
   cached and marked outdated when a skill changes.
 - Works offline for browsing; static scans need no API keys.
 - Installers for macOS (dmg/zip, Intel + Apple Silicon) and Windows
-  (NSIS installer + portable exe), built by GitHub Actions.
+  (NSIS installer + portable exe), plus a Linux AppImage, built by GitHub
+  Actions.
 
 Non-goals (v1)
 
@@ -171,7 +172,8 @@ src/shared: types, filter/sort logic, report parsing, export, i18n (pure, unit-t
 - Main process validates every IPC argument (paths must belong to a
   discovered skill).
 - Child processes are spawned without a shell; the target path is passed
-  after `--`.
+  after `--`. The only exception is a `.cmd`/`.bat` launcher chosen by the
+  user on Windows, which needs `cmd.exe`; its arguments are quoted.
 
 ## 6. Testing
 
