@@ -11,6 +11,11 @@ updates:
     groups:
       npm-minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # The Node.js types have to match the Node.js inside Electron, not the
+      # newest Node.js release. Raise them by hand with Electron.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
 
   - package-ecosystem: github-actions
     directory: /
