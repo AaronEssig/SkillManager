@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import { UNLISTED_DIRS } from '@shared/folders'
 import type { SkillFile } from '@shared/types'
-import { SKIP_DIRS } from './walk'
 
 export const SCRIPT_EXTENSIONS = new Set([
   '.py',
@@ -75,6 +75,8 @@ export interface InspectOptions {
   maxHashFileBytes?: number
   /** After this many hashed bytes, remaining files are fingerprinted by size and mtime only. */
   maxHashTotalBytes?: number
+  /** Names of folders to leave out. */
+  skip?: ReadonlySet<string>
 }
 
 interface Entry {
@@ -91,9 +93,11 @@ export async function inspectSkillFiles(dir: string, opts: InspectOptions = {}):
   const maxDepth = opts.maxDepth ?? 12
   const maxHashFileBytes = opts.maxHashFileBytes ?? 5 * 1024 * 1024
   const maxHashTotalBytes = opts.maxHashTotalBytes ?? 50 * 1024 * 1024
+  const skip = opts.skip ?? UNLISTED_DIRS
 
   const entries: Entry[] = []
   let truncated = false
+  let tooDeep = false
   const visited = new Set<string>()
 
   async function walk(abs: string, rel: string, depth: number): Promise<void> {
@@ -115,7 +119,8 @@ export async function inspectSkillFiles(dir: string, opts: InspectOptions = {}):
     names.sort()
     for (const name of names) {
       if (truncated) return
-      if (SKIP_DIRS.has(name)) continue
+      // The Finder of macOS changes it all the time.
+      if (name === '.DS_Store') continue
       const childAbs = path.join(abs, name)
       const childRel = rel ? `${rel}/${name}` : name
       let st
@@ -125,7 +130,9 @@ export async function inspectSkillFiles(dir: string, opts: InspectOptions = {}):
         continue
       }
       if (st.isDirectory()) {
+        if (skip.has(name)) continue
         if (depth < maxDepth) await walk(childAbs, childRel, depth + 1)
+        else tooDeep = true
       } else if (st.isFile()) {
         if (entries.length >= maxFiles) {
           truncated = true
@@ -174,7 +181,7 @@ export async function inspectSkillFiles(dir: string, opts: InspectOptions = {}):
     files,
     fileCount: files.length,
     totalBytes,
-    truncated,
+    truncated: truncated || tooDeep,
     hasScripts,
     modifiedAt,
     fingerprint: hash.digest('hex')

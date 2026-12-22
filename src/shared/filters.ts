@@ -4,6 +4,7 @@
 import { NO_REVIEWS, isRiskyGap, openGaps, type ReviewedHashes } from './coverage'
 import { SEVERITY_RANK } from './report'
 import type { ScanResult, SecurityStatus, Severity, Skill, SkillScope } from './types'
+import { verdictOf, type ReasonKind } from './verdict'
 
 export type TriState = 'any' | 'yes' | 'no'
 
@@ -12,9 +13,11 @@ export interface SkillFilter {
   scopes: SkillScope[]
   plugins: string[]
   statuses: SecurityStatus[]
+  /** Kinds of signs behind the verdict. */
+  reasons: ReasonKind[]
   /** Highest finding severity must be at least this. */
   minSeverity: Severity | null
-  /** Risk score must be at least this (0 = off). */
+  /** SkillSpector's score must be at least this (0 = off). */
   minScore: number
   categories: string[]
   hasScripts: TriState
@@ -28,6 +31,7 @@ export const EMPTY_FILTER: SkillFilter = {
   scopes: [],
   plugins: [],
   statuses: [],
+  reasons: [],
   minSeverity: null,
   minScore: 0,
   categories: [],
@@ -45,33 +49,38 @@ export type SortDir = 'asc' | 'desc'
 /**
  * The verdict shown for a scan result.
  *
- * With coverage gaps kept separate (the default), a skill is
- * - "danger" if SkillSpector says DO_NOT_INSTALL, or if a file that runs
- *   (SKILL.md, scripts, hooks) was not fully inspected and hides content;
- * - "caution" if the risk score is MEDIUM or higher without AE1;
- * - "unverified" if files still need a look, or SkillSpector could not
- *   finish for a reason not tied to a file;
- * - "safe" otherwise.
- * Older results and the "risk" mode keep SkillSpector's own verdict.
+ * With SkillManager's own checks (the default), a skill is "danger" or
+ * "caution" by the combined verdict (see verdict.ts), "unverified" if a file
+ * could be read neither by SkillSpector nor by the own checks, and "safe"
+ * otherwise. Results without own checks keep what SkillSpector says: older
+ * ones, and all if the setting leaves the verdict to SkillSpector.
  */
 export function securityStatus(result: ScanResult | undefined, reviewed: ReviewedHashes = NO_REVIEWS): SecurityStatus {
   if (!result) return 'not-scanned'
   if (result.status === 'error') return 'error'
   const rec = result.recommendation
   if (!rec) return 'error'
-  if (result.coverageMode !== 'separate') {
+  const verdict = verdictOf(result)
+  if (!verdict && result.coverageMode !== 'separate') {
     return rec === 'SAFE' ? 'safe' : rec === 'CAUTION' ? 'caution' : 'danger'
   }
-  if (rec === 'DO_NOT_INSTALL') return 'danger'
   const open = openGaps(result.gaps, reviewed)
+  // A LOW score with CAUTION is SkillSpector failing closed on an incomplete
+  // analysis. Without a file to look at, the skill stays unverified.
+  const stoppedEarly = rec === 'CAUTION' && !isElevated(result) && !result.gaps?.length && !result.complete
+  if (verdict) {
+    if (verdict.status !== 'safe') return verdict.status
+    return open.length || stoppedEarly || result.checks?.error ? 'unverified' : 'safe'
+  }
+  if (rec === 'DO_NOT_INSTALL') return 'danger'
   if (open.some(isRiskyGap)) return 'danger'
-  const elevated = result.severity ? result.severity !== 'LOW' : (result.score ?? 0) >= 21
-  if (rec === 'CAUTION' && elevated) return 'caution'
-  if (open.length) return 'unverified'
-  // CAUTION with a LOW score is SkillSpector failing closed on an incomplete
-  // analysis. Without a file to review, the skill stays unverified.
-  if (rec === 'CAUTION' && !result.gaps?.length) return 'unverified'
-  return 'safe'
+  if (rec === 'CAUTION' && isElevated(result)) return 'caution'
+  return open.length || stoppedEarly ? 'unverified' : 'safe'
+}
+
+/** SkillSpector rates the risk MEDIUM or higher. */
+function isElevated(result: ScanResult): boolean {
+  return result.severity ? result.severity !== 'LOW' : (result.score ?? 0) >= 21
 }
 
 export function isOutdated(skill: Skill, result: ScanResult | undefined): boolean {
@@ -117,6 +126,7 @@ export function matchesFilter(skill: Skill, f: SkillFilter, ctx: FilterContext):
   }
   const result = ctx.results[skill.id]
   if (f.statuses.length && !f.statuses.includes(securityStatus(result, ctx.reviewed))) return false
+  if (f.reasons.length && !verdictOf(result)?.reasons.some((r) => f.reasons.includes(r.kind))) return false
   if (f.minSeverity) {
     const max = maxFindingSeverity(result)
     if (!max || SEVERITY_RANK[max] < SEVERITY_RANK[f.minSeverity]) return false
@@ -138,18 +148,23 @@ export function filterSkills(skills: Skill[], f: SkillFilter, ctx: FilterContext
   return skills.filter((s) => matchesFilter(s, f, ctx))
 }
 
-/** Risk used for sorting: not scanned < error < score. */
-function riskValue(result: ScanResult | undefined): number {
-  if (!result) return -2
-  if (result.status !== 'ok') return -1
-  return result.score ?? 0
+const RISK_ORDER: SecurityStatus[] = ['not-scanned', 'error', 'safe', 'unverified', 'caution', 'danger']
+
+/** Compares by risk: the verdict first, then its points, then SkillSpector's score. */
+function compareRisk(a: ScanResult | undefined, b: ScanResult | undefined, reviewed?: ReviewedHashes): number {
+  return (
+    RISK_ORDER.indexOf(securityStatus(a, reviewed)) - RISK_ORDER.indexOf(securityStatus(b, reviewed)) ||
+    (verdictOf(a)?.points ?? 0) - (verdictOf(b)?.points ?? 0) ||
+    (a?.score ?? 0) - (b?.score ?? 0)
+  )
 }
 
 export function sortSkills(
   skills: Skill[],
   key: SortKey,
   dir: SortDir,
-  results: Record<string, ScanResult | undefined>
+  results: Record<string, ScanResult | undefined>,
+  reviewed?: ReviewedHashes
 ): Skill[] {
   const sign = dir === 'asc' ? 1 : -1
   const byName = (a: Skill, b: Skill): number =>
@@ -157,7 +172,7 @@ export function sortSkills(
   const cmp = (a: Skill, b: Skill): number => {
     switch (key) {
       case 'risk':
-        return riskValue(results[a.id]) - riskValue(results[b.id])
+        return compareRisk(results[a.id], results[b.id], reviewed)
       case 'modified':
         return a.modifiedAt - b.modifiedAt
       case 'size':
@@ -179,6 +194,7 @@ export interface FacetCounts {
   scopes: Map<SkillScope, number>
   plugins: Map<string, number>
   statuses: Map<SecurityStatus, number>
+  reasons: Map<ReasonKind, number>
   categories: Map<string, number>
 }
 
@@ -192,6 +208,7 @@ export function facetCounts(
   const scopes = new Map<SkillScope, number>()
   const plugins = new Map<string, number>()
   const statuses = new Map<SecurityStatus, number>()
+  const reasons = new Map<ReasonKind, number>()
   const categories = new Map<string, number>()
   const inc = <K>(m: Map<K, number>, k: K): void => {
     m.set(k, (m.get(k) ?? 0) + 1)
@@ -206,9 +223,10 @@ export function facetCounts(
     inc(plugins, s.plugin?.name ?? NO_PLUGIN)
     const r = results[s.id]
     inc(statuses, securityStatus(r, reviewed))
+    verdictOf(r)?.reasons.forEach((x) => inc(reasons, x.kind))
     if (r?.status === 'ok') new Set(r.findings.map((f) => f.category)).forEach((c) => inc(categories, c))
   }
-  return { agents, scopes, plugins, statuses, categories }
+  return { agents, scopes, plugins, statuses, reasons, categories }
 }
 
 export function activeFilterCount(f: SkillFilter): number {
@@ -217,6 +235,7 @@ export function activeFilterCount(f: SkillFilter): number {
   n += f.scopes.length ? 1 : 0
   n += f.plugins.length ? 1 : 0
   n += f.statuses.length ? 1 : 0
+  n += f.reasons.length ? 1 : 0
   n += f.minSeverity ? 1 : 0
   n += f.minScore > 0 ? 1 : 0
   n += f.categories.length ? 1 : 0

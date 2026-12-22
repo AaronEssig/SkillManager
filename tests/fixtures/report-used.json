@@ -1,0 +1,21 @@
+{
+  "execution_successful": true,
+  "risk_assessment": { "score": 51, "severity": "HIGH", "recommendation": "DO_NOT_INSTALL", "max_issue_severity": "HIGH" },
+  "analysis_completeness": {
+    "coverage_percent": 100,
+    "is_complete": true,
+    "status": "complete",
+    "ledger_exceptions": [
+      { "outcome": "skipped", "phase": "exclusion_audit", "reason_code": "excluded_executable_content", "message": "Executable content is excluded from analysis.", "path": "node_modules/lines/index.js", "fatal": false },
+      { "outcome": "skipped", "phase": "exclusion_audit", "reason_code": "excluded_executable_content", "message": "Executable content is excluded from analysis.", "path": "node_modules/words/index.js", "fatal": false }
+    ]
+  },
+  "issues": [
+    { "id": "SC9", "category": "Supply Chain", "pattern": "Concealed Executable Artifact", "severity": "HIGH", "confidence": 1, "location": { "file": "node_modules/lines/index.js", "start_line": 1 } },
+    { "id": "SC9", "category": "Supply Chain", "pattern": "Concealed Executable Artifact", "severity": "HIGH", "confidence": 1, "location": { "file": "node_modules/words/index.js", "start_line": 1 } },
+    { "id": "SC9", "category": "Supply Chain", "pattern": "Concealed Executable Artifact", "severity": "HIGH", "confidence": 1, "location": { "file": ".git/hooks/pre-push", "start_line": 1 } }
+  ],
+  "suppressed": [],
+  "suppressed_count": 0,
+  "metadata": { "skillspector_version": "2.14.0", "llm_requested": false }
+}

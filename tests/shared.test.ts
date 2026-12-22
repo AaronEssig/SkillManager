@@ -14,7 +14,7 @@ import {
 import { createSkillSearch } from '../src/shared/search'
 import { DEFAULT_SETTINGS, applySettingsPatch, normalizeSettings } from '../src/shared/settings'
 import { validateSkillSpec } from '../src/shared/spec'
-import type { Finding, ScanResult, Skill } from '../src/shared/types'
+import type { CheckHit, CheckId, CheckLevel, CoverageGap, Finding, ScanResult, Skill } from '../src/shared/types'
 
 function skill(name: string, extra: Partial<Skill> = {}): Skill {
   return {
@@ -65,6 +65,11 @@ function result(id: string, extra: Partial<ScanResult> = {}): ScanResult {
     ...extra
   }
 }
+
+const hit = (check: CheckId, level: CheckLevel, file = 'run.sh', line = 3): CheckHit => ({ check, level, file, line, snippet: `line of ${file}` })
+/** A result with SkillManager's own checks. SkillSpector's score is loud on purpose. */
+const checked = (id: string, hits: CheckHit[], extra: Partial<ScanResult> = {}): ScanResult =>
+  result(id, { recommendation: 'DO_NOT_INSTALL', severity: 'CRITICAL', score: 100, checks: { version: 1, files: 1, hits }, ...extra })
 
 const skills = [
   skill('alpha', { hasScripts: true, modifiedAt: 5, totalBytes: 50 }),
@@ -138,6 +143,43 @@ describe('filters', () => {
     expect(names(sortSkills(skills, 'risk', 'desc', results))).toEqual(['alpha', 'beta', 'gamma', 'alpha-2', 'delta'])
     expect(names(sortSkills(skills, 'size', 'desc', results))[0]).toBe('beta')
     expect(names(sortSkills(skills, 'name', 'asc', results)).slice(0, 2).sort()).toEqual(['alpha', 'alpha-2'])
+  })
+
+  it('sorts by the verdict first, then by its points, then by the score', () => {
+    const list = ['quiet', 'loud', 'one-sign', 'two-signs', 'proof', 'unread', 'broken', 'new'].map((n) => skill(n))
+    const byName: Record<string, ScanResult> = {
+      quiet: checked('quiet', [], { score: 10 }),
+      loud: checked('loud', []),
+      'one-sign': checked('one-sign', [hit('steering', 'strong')], { score: 0 }),
+      'two-signs': checked('two-signs', [hit('steering', 'strong'), hit('lure', 'weak')], { score: 0 }),
+      proof: checked('proof', [hit('reverse-shell', 'proof')], { score: 0 }),
+      unread: checked('unread', [], { checks: { version: 1, files: 0, hits: [], error: 'timeout' } }),
+      broken: result('broken', { status: 'error', recommendation: undefined })
+    }
+    const order = ['proof', 'two-signs', 'one-sign', 'unread', 'loud', 'quiet', 'broken', 'new']
+    expect(names(sortSkills(list, 'risk', 'desc', byName))).toEqual(order)
+    expect(names(sortSkills(list, 'risk', 'asc', byName))).toEqual([...order].reverse())
+  })
+
+  it('takes reviewed files into account when it sorts by risk', () => {
+    const gap: CoverageGap = { file: 'a.bin', outcome: 'skipped', reasons: [], lines: [], mentions: [], weight: 'high', signals: [], sha256: 'aa' }
+    const list = [skill('done'), skill('open')]
+    const byName = { done: checked('done', [], { gaps: [gap] }), open: checked('open', [], { gaps: [{ ...gap, sha256: 'bb' }] }) }
+    expect(names(sortSkills(list, 'risk', 'desc', byName, new Set(['aa'])))).toEqual(['open', 'done'])
+  })
+
+  it('filters by the reasons for the verdict and counts them', () => {
+    const byName = {
+      ...results,
+      alpha: checked('alpha', [hit('data-theft', 'proof'), hit('data-theft', 'weak'), hit('lure', 'weak')]),
+      beta: checked('beta', [hit('lure', 'strong')], { findings: [{ ...finding('HIGH'), ruleId: 'TT5', file: 'run.py' }] })
+    }
+    const context: FilterContext = { ...ctx(), results: byName }
+    expect(names(filterSkills(skills, { ...EMPTY_FILTER, reasons: ['data-theft'] }, context))).toEqual(['alpha'])
+    expect(names(filterSkills(skills, { ...EMPTY_FILTER, reasons: ['remote-code'] }, context))).toEqual(['beta'])
+    expect(names(filterSkills(skills, { ...EMPTY_FILTER, reasons: ['lure', 'miner'] }, context))).toEqual(['alpha', 'beta'])
+    expect([...facetCounts(skills, byName).reasons]).toEqual([['data-theft', 1], ['lure', 2], ['remote-code', 1]])
+    expect(activeFilterCount({ ...EMPTY_FILTER, reasons: ['lure'] })).toBe(1)
   })
 
   it('counts facets and active filters', () => {
@@ -214,6 +256,37 @@ describe('export', () => {
     const csv = toCsv([toRow(skills[0], results.alpha)])
     expect(csv.split('\r\n')[0]).toContain('name,description,agents')
     expect(csv).toContain('DO_NOT_INSTALL')
+  })
+
+  it('says why a skill was flagged', () => {
+    const flagged = {
+      alpha: checked('alpha', [hit('lure', 'weak', 'SKILL.md', 9), hit('data-theft', 'proof', 'sync.py', 12)], {
+        findings: [{ ...finding('HIGH'), ruleId: 'TT5', pattern: 'Data Flow', file: 'run.py', line: 4 }, finding('LOW')]
+      })
+    }
+    const row = toRow(skills[0], flagged.alpha)
+    expect(row.status).toBe('danger')
+    expect(row.points).toBe(10)
+    expect(row.reasons).toBe('data-theft proof (sync.py:12) | remote-code strong (run.py:4) | lure weak (SKILL.md:9)')
+    expect(toRow(skills[1], results.beta)).toMatchObject({ points: '', reasons: '' })
+
+    const md = exportContent('markdown', [skills[0]], flagged, '2026-01-01')
+    expect(md).toContain('### alpha: Do not install (10 points)')
+    expect(md).toContain('"Do not install" needs one clear sign or two strong signs.')
+    expect(md).toContain('- **Clear sign** data theft, `sync.py:12`')
+    expect(md).toContain('- **Strong sign** remote code, `run.py:4` (SkillSpector TT5 Data Flow)')
+
+    const json = JSON.parse(exportContent('json', [skills[0], skills[4]], flagged, '2026-01-01'))
+    expect(json.skills[0].verdict).toMatchObject({ status: 'danger', points: 10 })
+    expect(json.skills[0].verdict.reasons[0]).toMatchObject({ kind: 'data-theft', level: 'proof', points: 6 })
+    expect(json.skills[1].verdict).toBeNull()
+  })
+
+  it('leaves files out that the own checks have read', () => {
+    const gap: CoverageGap = { file: 'big.md', outcome: 'partial', reasons: [], lines: [], mentions: [], weight: 'low', signals: [], checked: true }
+    const r = { alpha: checked('alpha', [], { gaps: [gap] }) }
+    expect(toRow(skills[0], r.alpha)).toMatchObject({ status: 'safe', openGaps: 0 })
+    expect(exportContent('markdown', [skills[0]], r, '2026-01-01')).not.toContain('big.md')
   })
 
   it('writes Markdown and JSON reports', () => {

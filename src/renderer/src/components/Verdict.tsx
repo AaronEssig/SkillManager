@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react'
 import { securityStatus } from '@shared/filters'
 import type { JobState, ScanResult, SecurityStatus } from '@shared/types'
+import { verdictOf } from '@shared/verdict'
 import { useT } from '../i18n'
 import { useStore } from '../store'
 
@@ -9,7 +10,8 @@ export function VerdictTag({ result }: { result: ScanResult | undefined }): Reac
   const t = useT()
   const reviewed = useStore((s) => s.reviewed)
   const status = securityStatus(result, reviewed)
-  const showScore = result?.status === 'ok' && typeof result.score === 'number'
+  // The score is SkillSpector's. It only belongs here if the verdict is, too.
+  const showScore = result?.status === 'ok' && typeof result.score === 'number' && !verdictOf(result)
   return (
     <div className="tag" data-status={status} role="status">
       <span className="tag-label">{t(`status.${status}`)}</span>

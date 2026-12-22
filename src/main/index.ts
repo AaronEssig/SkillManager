@@ -3,6 +3,8 @@ import path from 'node:path'
 import { BrowserWindow, Menu, app, nativeTheme, safeStorage, shell } from 'electron'
 import { CH } from '@shared/api'
 import type { AppInfo } from '@shared/types'
+import { CheckRunner } from './check-runner'
+import startChecks from './checks.worker?nodeWorker'
 import { isSafeExternalUrl, registerIpc } from './ipc'
 import { SkillManagerService } from './service'
 
@@ -11,6 +13,8 @@ if (process.env.SKILLMANAGER_USER_DATA) app.setPath('userData', process.env.SKIL
 const home = process.env.SKILLMANAGER_HOME || os.homedir()
 
 let mainWindow: BrowserWindow | null = null
+
+const checks = new CheckRunner(() => startChecks({ resourceLimits: { maxOldGenerationSizeMb: 512 } }))
 
 const service = new SkillManagerService({
   userDataDir: app.getPath('userData'),
@@ -22,6 +26,7 @@ const service = new SkillManagerService({
     encrypt: (s) => safeStorage.encryptString(s),
     decrypt: (b) => safeStorage.decryptString(b)
   },
+  check: (skillDir, files) => checks.run(skillDir, files),
   emit: (event) => {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(CH.scanEvent, event)
   }
@@ -146,6 +151,7 @@ if (!app.requestSingleInstanceLock()) {
     e.preventDefault()
     service
       .shutdown()
+      .then(() => checks.close())
       .catch(() => undefined)
       .finally(() => app.quit())
   })

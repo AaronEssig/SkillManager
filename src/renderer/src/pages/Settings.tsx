@@ -329,33 +329,33 @@ function ScannerSection(): ReactElement {
       </div>
 
       <div className="field">
-        <span className="label">{t('settings.gaps')}</span>
-        <div className="control" role="radiogroup" aria-label={t('settings.gaps')}>
+        <span className="label">{t('settings.verdict')}</span>
+        <div className="control" role="radiogroup" aria-label={t('settings.verdict')}>
           <label className="radio-card">
             <input
               type="radio"
-              name="gaps"
+              name="verdict"
               checked={!ss.coverageGapsAsRisk}
               onChange={() => void update({ skillspector: { coverageGapsAsRisk: false } })}
             />
             <span>
-              {t('settings.gapsSeparate')}
-              <small>{t('settings.gapsSeparateHint')}</small>
+              {t('settings.verdictCombined')}
+              <small>{t('settings.verdictCombinedHint')}</small>
             </span>
           </label>
           <label className="radio-card">
             <input
               type="radio"
-              name="gaps"
+              name="verdict"
               checked={ss.coverageGapsAsRisk}
               onChange={() => void update({ skillspector: { coverageGapsAsRisk: true } })}
             />
             <span>
-              {t('settings.gapsRisk')}
-              <small>{t('settings.gapsRiskHint')}</small>
+              {t('settings.verdictSkillspector')}
+              <small>{t('settings.verdictSkillspectorHint')}</small>
             </span>
           </label>
-          <small>{t('settings.gapsNote')}</small>
+          <small>{t('settings.verdictNote')}</small>
         </div>
       </div>
 

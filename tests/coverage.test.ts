@@ -48,6 +48,36 @@ describe('reading coverage gaps from a report', () => {
     expect(reportGaps({ analysis_completeness: { ledger_exceptions: 'x' }, suppressed: [1, null] })).toEqual([])
   })
 
+  it('sums up installed packages and caches in one gap per folder', () => {
+    const entry = (path: string, reason_code = 'excluded_executable_content'): unknown => ({ path, reason_code, outcome: 'partial', phase: 'exclusion_audit', message: 'Not inspected.' })
+    const gaps = reportGaps({
+      analysis_completeness: {
+        ledger_exceptions: [
+          entry('node_modules/a/index.js'),
+          entry('node_modules/.bin/a', 'not_regular_file'),
+          entry('node_modules/a/node_modules/b/b.js'),
+          entry('scripts/__pycache__/x.cpython-313.pyc'),
+          entry('scripts/run.py')
+        ]
+      },
+      issues: [
+        // what does not count as a sign has to be in this list
+        { id: 'SC8', location: { file: 'lib/__pycache__/' } },
+        { id: 'SC9', location: { file: '.venv/bin/tool' } },
+        { id: 'SC9', location: { file: '.tool/run.py' } },
+        { id: 'AE1', finding: 'node_modules/a/index.js (partial)', location: { file: 'SKILL.md', start_line: 7 } }
+      ]
+    })
+    expect(gaps.map((g) => [g.file, g.outcome, g.reasons.map((r) => r.code)])).toEqual([
+      ['.venv/', 'skipped', ['installed_packages']],
+      ['lib/__pycache__/', 'skipped', ['python_cache']],
+      ['node_modules/', 'skipped', ['installed_packages']],
+      ['scripts/__pycache__/', 'skipped', ['python_cache']],
+      ['scripts/run.py', 'partial', ['excluded_executable_content']]
+    ])
+    expect(gaps[2].mentions).toEqual([{ file: 'SKILL.md', line: 7 }])
+  })
+
   it('finds gaps from AE1 findings that still count as risk', () => {
     const gaps = reportGaps({
       issues: [{ id: 'AE1', finding: 'references/a.md (skipped)', location: { file: 'SKILL.md', start_line: 3 } }]
@@ -59,6 +89,11 @@ describe('reading coverage gaps from a report', () => {
 })
 
 describe('gap weight', () => {
+  it('rates installed packages like code', () => {
+    expect(gapWeight('node_modules/')).toBe('high')
+    expect(gapWeight('scripts/__pycache__/')).toBe('high')
+  })
+
   it('rates files that run higher than docs and assets', () => {
     expect(gapWeight('SKILL.md')).toBe('high')
     expect(gapWeight('scripts/run.txt')).toBe('high')

@@ -1468,8 +1468,120 @@ h4 {
   font-size: 12px;
 }
 
+/* The signs behind a verdict. The left edge says how much a sign weighs. */
+
+.reasons {
+  margin-top: 20px;
+}
+
+.reasons h3 {
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+
+.reasons > p {
+  margin: 0 0 10px;
+  max-width: 75ch;
+  font-size: 13px;
+}
+
+.reason-list,
+.places {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.reason-list {
+  gap: 8px;
+}
+
+.reason {
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--line-strong);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  padding: 10px 12px;
+}
+
+.reason[data-level='proof'] {
+  border-left-color: var(--danger);
+}
+
+.reason[data-level='strong'] {
+  border-left-color: var(--caution);
+}
+
+.reason-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.reason-head b {
+  font-weight: 600;
+}
+
+.reason[data-level='proof'] .chip {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.reason[data-level='strong'] .chip {
+  background: var(--caution-soft);
+  color: var(--caution);
+}
+
+.reason > p {
+  margin: 4px 0 8px;
+  max-width: 75ch;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.places {
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.places li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  min-width: 0;
+}
+
+.places code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.place {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-size: 12px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+button.place {
+  color: var(--accent);
+  cursor: pointer;
+}
+
+button.place:hover {
+  text-decoration: underline;
+}
+
 /* Files SkillSpector could not inspect completely. The left edge carries the
-   state: open (verdict yellow), risky (red), reviewed (green). */
+   state: open (verdict yellow), risky (red), done (green). */
 
 .coverage {
   margin-top: 20px;
@@ -1513,13 +1625,14 @@ h4 {
 
 .gap-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
   min-width: 0;
 }
 
 .gap-head code {
-  flex: 1;
+  flex: 1 1 180px;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1585,6 +1698,23 @@ h4 {
 
 .finding[open] > summary {
   border-bottom: 1px solid var(--line);
+}
+
+.findings-notes h4 {
+  margin: 10px 0 2px;
+  font-size: 13px;
+}
+
+.findings-notes p {
+  margin: 0;
+  max-width: 75ch;
+  font-size: 12.5px;
+}
+
+/* SkillSpector rules that say little about harm are notes, not alarms. */
+.finding[data-counts='false'] .sev {
+  background: var(--surface-3);
+  color: var(--ink-3);
 }
 
 .finding .ftitle {

@@ -56,7 +56,7 @@ Starts the app with `/tmp/demo-home` as home folder and `/tmp/demo-data` for its
 | `src/main` | Electron main process: finding skills (`discovery`), running SkillSpector (`skillspector`), settings and results (`store.ts`), IPC |
 | `src/preload` | The small, typed bridge between the main process and the interface |
 | `src/renderer` | The interface (React): pages, components, styles, translations (`src/renderer/src/i18n`) |
-| `src/shared` | Code used by both sides: agent list, types, filters, search, export, report parsing |
+| `src/shared` | Code used by both sides: agent list, types, own checks (`checks`), verdict, filters, search, export, report parsing |
 | `tests` | Unit tests (Vitest) |
 | `e2e` | End-to-end tests (Playwright), which start the real app with a fake SkillSpector |
 | `docs/design.md` | The design and the reasons behind it |
@@ -90,6 +90,16 @@ Builds the app and runs the end-to-end tests. On Linux without a display, put `x
 Agents and their skill folders are listed in [`src/shared/agents.ts`](src/shared/agents.ts). Each entry has the folders in the user's home (`global`) and the folders inside a project (`project`). Write paths with `~` and `/`; the app converts them for each system.
 
 Please add a link to the agent's documentation that shows the folder, in the pull request or as a comment next to the entry. Then run `npm test`: `tests/agents.test.ts` checks that ids are unique and the paths are written correctly.
+
+### Correcting a verdict or adding a check
+
+If a harmless skill is flagged or a harmful one is not, open a bug report and say which skill it is and where it comes from.
+
+SkillManager's own checks are in [`src/shared/checks`](src/shared/checks): `code.ts` for commands and scripts, `prose.ts` for instructions in text, `hidden.ts` for hidden comments and characters. What the SkillSpector rules count for is in [`src/shared/verdict.ts`](src/shared/verdict.ts). The [design](docs/design.md) explains the levels and points.
+
+- Add two samples to `tests/checks.test.ts`: something harmful that the rule must find, and a harmless look-alike that it must leave alone. Write them yourself; please do not copy real malware into the repository.
+- Choose the lowest level that fits. A clear sign turns a skill red on its own.
+- Raise `CHECKS_VERSION` in `src/shared/checks/index.ts`, so that the app checks saved results again.
 
 ### Changing or translating text
 

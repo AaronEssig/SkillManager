@@ -1,6 +1,7 @@
 import { useEffect, useRef, type KeyboardEvent, type ReactElement } from 'react'
 import { isOutdated, type SortKey } from '@shared/filters'
 import type { ExportFormat, Skill } from '@shared/types'
+import { verdictOf } from '@shared/verdict'
 import { MenuButton } from '../components/Common'
 import { FilterPanel } from '../components/FilterPanel'
 import { IconDownload, IconScan, IconSearch } from '../components/Icons'
@@ -209,6 +210,8 @@ function Row({
   const toggleChecked = useStore((s) => s.toggleChecked)
   const job = useJobState(skill.id)
   const outdated = isOutdated(skill, result)
+  const verdict = verdictOf(result)
+  const reason = verdict && verdict.status !== 'safe' ? verdict.reasons[0] : undefined
 
   return (
     <div className="row" role="option" aria-selected={selected} data-id={skill.id} onClick={() => select(skill.id)}>
@@ -239,7 +242,8 @@ function Row({
       </div>
       <div className="row-side">
         <StatusPill result={result} job={job} />
-        {result?.status === 'ok' && typeof result.score === 'number' && (
+        {reason && <span className="row-score">{t(`reason.${reason.kind}`)}</span>}
+        {!verdict && result?.status === 'ok' && typeof result.score === 'number' && (
           <span className="row-score">
             {t('sec.score')} {result.score}
           </span>

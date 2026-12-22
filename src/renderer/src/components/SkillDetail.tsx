@@ -2,12 +2,14 @@ import { useEffect, useState, type ReactElement } from 'react'
 import type { FileContent } from '@shared/api'
 import { CONCEALMENT_SIGNALS, isReviewed, isRiskyGap, openGaps } from '@shared/coverage'
 import { isOutdated } from '@shared/filters'
-import type { CoverageGap, Finding, GapReason, ScanResult, Skill } from '@shared/types'
+import type { CoverageGap, Finding, GapReason, OwnChecks, Recommendation, ScanResult, SecurityStatus, Skill } from '@shared/types'
+import { verdictOf, weightOf } from '@shared/verdict'
 import { formatBytes, formatDate, shortPath, useJobState, useSkills } from '../derived'
 import { useLang, useT, type MessageKey } from '../i18n'
 import { useStore, type DetailTab } from '../store'
 import { IconAlert, IconCopy, IconExternal, IconFolder, IconScan, IconShield, IconTrash } from './Icons'
 import { Markdown } from './Markdown'
+import { Reasons } from './Reasons'
 import { StatusPill, VerdictTag } from './Verdict'
 
 const TABS: DetailTab[] = ['overview', 'skillmd', 'files', 'security']
@@ -34,7 +36,7 @@ export function SkillDetail(): ReactElement {
     )
   }
 
-  const findings = result?.status === 'ok' ? result.findings.length : 0
+  const notes = result?.status === 'ok' ? (verdictOf(result)?.reasons.length ?? result.findings.length) : 0
 
   return (
     <section className="detail" aria-label={skill.name}>
@@ -45,12 +47,12 @@ export function SkillDetail(): ReactElement {
             <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
               {t(`detail.tab.${id}`)}
               {id === 'files' && <span className="badge">{skill.fileCount}</span>}
-              {id === 'security' && findings > 0 && <span className="badge">{findings}</span>}
+              {id === 'security' && notes > 0 && <span className="badge">{notes}</span>}
             </button>
           ))}
         </div>
       </div>
-      <div className="detail-body" role="tabpanel">
+      <div key={skill.id} className="detail-body" role="tabpanel">
         {tab === 'overview' && <DetailsTab skill={skill} />}
         {tab === 'skillmd' && <SkillMdTab key={skill.id} skill={skill} />}
         {tab === 'files' && <FilesTab key={skill.id} skill={skill} />}
@@ -366,6 +368,14 @@ function FilesTab({ skill }: { skill: Skill }): ReactElement {
   )
 }
 
+const RECOMMENDED: Record<Recommendation, SecurityStatus> = { SAFE: 'safe', CAUTION: 'caution', DO_NOT_INSTALL: 'danger' }
+
+function checksProblem(error: string, t: T): string {
+  if (error === 'timeout') return t('sec.checksTimeout')
+  if (error === 'limit') return t('sec.checksLimit')
+  return t('sec.checksFailed', { error })
+}
+
 function SecurityTab({ skill, result }: { skill: Skill; result: ScanResult | undefined }): ReactElement {
   const t = useT()
   const lang = useLang()
@@ -393,6 +403,7 @@ function SecurityTab({ skill, result }: { skill: Skill; result: ScanResult | und
   }
 
   const mode = result.mode === 'llm' ? t('scan.modeLlm') : t('scan.modeStatic')
+  const verdict = result.status === 'ok' ? verdictOf(result) : undefined
 
   return (
     <>
@@ -400,7 +411,13 @@ function SecurityTab({ skill, result }: { skill: Skill; result: ScanResult | und
         <VerdictTag result={result} />
         <div className="sec-meta">
           {t('sec.scannedAt', { when: formatDate(result.scannedAt, lang), version: result.skillspectorVersion ?? '?', mode })}
-          {result.status === 'ok' && result.severity && (
+          {verdict && result.checks && <div>{t('sec.checksRead', { count: result.checks.files })}</div>}
+          {verdict && result.recommendation && (
+            <div>
+              {t('sec.skillspector', { score: result.score ?? '–', verdict: t(`status.${RECOMMENDED[result.recommendation]}`) })}
+            </div>
+          )}
+          {!verdict && result.status === 'ok' && result.severity && (
             <div>
               {t('sec.severity')}: {t(`severity.${result.severity}`)}
             </div>
@@ -414,7 +431,14 @@ function SecurityTab({ skill, result }: { skill: Skill; result: ScanResult | und
           <span>{t('sec.outdated')}</span>
         </div>
       )}
+      {verdict && result.checks?.error && (
+        <div className="notice">
+          <IconAlert />
+          <span>{checksProblem(result.checks.error, t)}</span>
+        </div>
+      )}
       {result.status === 'ok' &&
+        !verdict &&
         result.coverageMode === 'separate' &&
         result.recommendation !== 'DO_NOT_INSTALL' &&
         openGaps(result.gaps, reviewed).some(isRiskyGap) && (
@@ -423,7 +447,7 @@ function SecurityTab({ skill, result }: { skill: Skill; result: ScanResult | und
             <span>{t('gap.riskyVerdict')}</span>
           </div>
         )}
-      {result.status === 'ok' && result.coverageMode !== 'separate' && result.complete === false && (
+      {result.status === 'ok' && !verdict && result.coverageMode !== 'separate' && result.complete === false && (
         <div className="notice">
           <IconAlert />
           <span>
@@ -448,19 +472,19 @@ function SecurityTab({ skill, result }: { skill: Skill; result: ScanResult | und
         </div>
       )}
 
-      {result.status === 'ok' && (result.coverageMode === 'separate' || (result.gaps?.length ?? 0) > 0) && (
+      {verdict && <Reasons key={result.scannedAt} skill={skill} result={result} verdict={verdict} />}
+
+      {result.status === 'ok' && (verdict || result.coverageMode === 'separate' || (result.gaps?.length ?? 0) > 0) && (
         <Coverage skill={skill} result={result} />
       )}
 
       {result.status === 'ok' && (
         <div className="findings">
           <h3 style={{ fontSize: 14 }}>
-            {t('sec.findings')} ({result.findings.length})
+            {t(verdict ? 'sec.ssFindings' : 'sec.findings')} ({result.findings.length})
           </h3>
           {result.findings.length === 0 && <p className="muted">{t('sec.noFindings')}</p>}
-          {result.findings.map((f, i) => (
-            <FindingItem key={`${f.ruleId}-${i}`} finding={f} />
-          ))}
+          <FindingList findings={result.findings} weigh={!!verdict} />
           {result.suppressedCount > 0 && result.coverageMode !== 'separate' && (
             <p className="faint">{t('sec.suppressed', { count: result.suppressedCount })}</p>
           )}
@@ -489,11 +513,40 @@ function SecurityTab({ skill, result }: { skill: Skill; result: ScanResult | und
   )
 }
 
-const KNOWN_REASONS = new Set(['resource_limit', 'boundary_unresolved', 'static_parse_limit', 'OUTPUT_LIMIT', 'RUNTIME_LIMIT'])
+const KNOWN_REASONS = new Set([
+  'compiled_program', 'binary_content', 'too_large', 'unreadable', 'installed_packages', 'python_cache', 'own_python_cache',
+  'resource_limit', 'boundary_unresolved', 'static_parse_limit', 'OUTPUT_LIMIT', 'RUNTIME_LIMIT'
+])
 
 function reasonLabel(r: GapReason, t: ReturnType<typeof useT>): string {
   const key = r.cause && KNOWN_REASONS.has(r.cause) ? r.cause : KNOWN_REASONS.has(r.code) ? r.code : undefined
   return key ? t(`gap.reason.${key}` as MessageKey) : r.message || r.code
+}
+
+/** With own checks, the findings that count for the verdict come first and the others are marked. */
+function FindingList({ findings, weigh }: { findings: Finding[]; weigh: boolean }): ReactElement {
+  const t = useT()
+  if (!weigh) return <>{findings.map((f, i) => <FindingItem key={i} finding={f} counts />)}</>
+  const counted = findings.filter((f) => weightOf(f))
+  const others = findings.filter((f) => !weightOf(f))
+  return (
+    <>
+      {counted.map((f, i) => (
+        <FindingItem key={i} finding={f} counts />
+      ))}
+      {others.length > 0 && (
+        <div className="findings-notes">
+          <h4>
+            {t('sec.ssNotCounted')} ({others.length})
+          </h4>
+          <p className="muted">{t('sec.ssNotCountedHint')}</p>
+        </div>
+      )}
+      {others.map((f, i) => (
+        <FindingItem key={counted.length + i} finding={f} counts={false} />
+      ))}
+    </>
+  )
 }
 
 /** Files SkillSpector could not inspect completely, with own checks and review marks. */
@@ -501,7 +554,7 @@ function Coverage({ skill, result }: { skill: Skill; result: ScanResult }): Reac
   const t = useT()
   const lang = useLang()
   const reviewed = useStore((s) => s.reviewed)
-  const separate = result.coverageMode === 'separate'
+  const separate = result.coverageMode === 'separate' || !!result.checks
   const gaps = (result.gaps ?? []).filter((g) => g.weight !== 'neutral')
   const assets = (result.gaps ?? []).length - gaps.length
   const open = openGaps(result.gaps, separate ? reviewed : undefined)
@@ -520,14 +573,14 @@ function Coverage({ skill, result }: { skill: Skill; result: ScanResult }): Reac
         </span>
       </h3>
       {gaps.length > 0 ? (
-        <p className="muted">{t(separate ? 'gap.intro' : 'gap.introRisk')}</p>
+        <p className="muted">{t(result.checks ? 'gap.introChecked' : separate ? 'gap.intro' : 'gap.introRisk')}</p>
       ) : (
         result.complete === false && <p className="muted">{t('gap.incompleteNoFiles')}</p>
       )}
       {gaps.length > 0 && (
         <ul className="gap-list">
           {gaps.map((g) => (
-            <GapItem key={g.file} skill={skill} gap={g} canMark={separate} done={separate && isReviewed(g, reviewed)} />
+            <GapItem key={g.file} skill={skill} gap={g} checks={result.checks} canMark={separate} done={separate && isReviewed(g, reviewed)} />
           ))}
         </ul>
       )}
@@ -536,15 +589,29 @@ function Coverage({ skill, result }: { skill: Skill; result: ScanResult }): Reac
   )
 }
 
-function GapItem({ skill, gap, canMark, done }: { skill: Skill; gap: CoverageGap; canMark: boolean; done: boolean }): ReactElement {
+function GapItem({
+  skill,
+  gap,
+  checks,
+  canMark,
+  done
+}: {
+  skill: Skill
+  gap: CoverageGap
+  checks: OwnChecks | undefined
+  canMark: boolean
+  done: boolean
+}): ReactElement {
   const t = useT()
   const showFile = useStore((s) => s.showFile)
   const setFileReviewed = useStore((s) => s.setFileReviewed)
   const toast = useStore((s) => s.toast)
   const [busy, setBusy] = useState(false)
-  const risky = isRiskyGap(gap)
+  // With own checks, what they found counts, not the quick look at this file.
+  const risky = !checks && isRiskyGap(gap)
   const hidden = gap.signals.filter((s) => CONCEALMENT_SIGNALS.has(s))
   const notes = gap.signals.filter((s) => !CONCEALMENT_SIGNALS.has(s))
+  const isFolder = gap.files !== undefined
   const lines = gap.lines.map((l) => (l.end && l.end !== l.start ? `${l.start}–${l.end}` : `${l.start}`)).join(', ')
   const mentions = gap.mentions
     .slice(0, 4)
@@ -562,11 +629,13 @@ function GapItem({ skill, gap, canMark, done }: { skill: Skill; gap: CoverageGap
   }
 
   return (
-    <li className="gap" data-weight={gap.weight} data-risky={risky && !done ? 'true' : undefined} data-done={done ? 'true' : undefined}>
+    <li className="gap" data-weight={gap.weight} data-risky={risky && !done ? 'true' : undefined} data-done={done || gap.checked ? 'true' : undefined}>
       <div className="gap-head">
         <code title={gap.file}>{gap.file}</code>
         <span className="chip">{t(`gap.weight.${gap.weight}`)}</span>
+        {isFolder && <span className="chip">{t('gap.files', { count: gap.files! })}</span>}
         {done && <span className="chip ok">{t('gap.reviewed')}</span>}
+        {!done && gap.checked && <span className="chip ok">{t(isFolder ? 'gap.madeHere' : 'gap.readByChecks')}</span>}
       </div>
       <dl className="gap-facts">
         <dt>{t('gap.why')}</dt>
@@ -584,17 +653,23 @@ function GapItem({ skill, gap, canMark, done }: { skill: Skill; gap: CoverageGap
         <dd>
           {gap.unreadable
             ? t('gap.unreadable')
-            : gap.signals.length === 0
-              ? t('gap.checksClean')
-              : [...hidden, ...notes].map((s) => t(`gap.signal.${s}`)).join(' · ')}
+            : isFolder
+              ? t(gap.checked ? 'gap.folderKnown' : 'gap.folderNotRead')
+              : checks
+                ? t(gap.checked ? 'gap.checksRead' : 'gap.checksNotRead')
+                : gap.signals.length === 0
+                  ? t('gap.checksClean')
+                  : [...hidden, ...notes].map((s) => t(`gap.signal.${s}`)).join(' · ')}
           {risky && !done && <strong className="gap-risk"> {t('gap.riskyNote')}</strong>}
         </dd>
       </dl>
       <div className="gap-actions">
-        <button type="button" className="btn small" onClick={() => showFile(gap.file)} disabled={gap.unreadable}>
-          {t('gap.view')}
-        </button>
-        {canMark && (
+        {skill.files.some((f) => f.relPath === gap.file) && (
+          <button type="button" className="btn small" onClick={() => showFile(gap.file)} disabled={gap.unreadable}>
+            {t('gap.view')}
+          </button>
+        )}
+        {canMark && !gap.checked && (
           <button
             type="button"
             className={`btn small ${done ? 'ghost' : ''}`}
@@ -610,11 +685,11 @@ function GapItem({ skill, gap, canMark, done }: { skill: Skill; gap: CoverageGap
   )
 }
 
-function FindingItem({ finding: f }: { finding: Finding }): ReactElement {
+function FindingItem({ finding: f, counts }: { finding: Finding; counts: boolean }): ReactElement {
   const t = useT()
   const where = f.file ? `${f.file}${f.line ? `:${f.line}` : ''}` : f.surface
   return (
-    <details className="finding">
+    <details className="finding" data-counts={counts}>
       <summary>
         <span className={`sev sev-${f.severity}`}>{t(`severity.${f.severity}`)}</span>
         <span className="ftitle">
@@ -628,7 +703,7 @@ function FindingItem({ finding: f }: { finding: Finding }): ReactElement {
       </summary>
       <div className="finding-body">
         {f.finding && f.finding !== f.pattern && <p>{f.finding}</p>}
-        {f.explanation && (
+        {f.explanation && f.explanation !== f.pattern && (
           <div>
             <h4>{t('sec.why')}</h4>
             <p>{f.explanation}</p>

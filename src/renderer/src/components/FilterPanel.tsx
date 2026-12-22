@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactElement } from 'react'
 import { activeFilterCount, facetCounts, NO_PLUGIN, type SkillFilter, type TriState } from '@shared/filters'
 import { SEVERITIES } from '@shared/report'
 import type { SecurityStatus, Severity, SkillScope } from '@shared/types'
+import type { ReasonKind } from '@shared/verdict'
 import { useSkills } from '../derived'
 import { useT, type MessageKey } from '../i18n'
 import { useStore } from '../store'
@@ -55,6 +56,7 @@ export function FilterPanel(): ReactElement {
 
   const agents = [...facets.agents].sort((a, b) => b[1].count - a[1].count)
   const plugins = [...facets.plugins].filter(([k]) => k !== NO_PLUGIN).sort((a, b) => a[0].localeCompare(b[0]))
+  const reasons = [...facets.reasons].sort((a, b) => b[1] - a[1])
   const categories = [...facets.categories].sort((a, b) => b[1] - a[1])
 
   return (
@@ -95,6 +97,14 @@ export function FilterPanel(): ReactElement {
           </label>
         ))}
       </div>
+
+      <CheckGroup
+        title={t('filters.reasons')}
+        options={reasons.map(([kind, n]) => ({ value: kind, label: t(`reason.${kind}`), count: n }))}
+        selected={filter.reasons}
+        onToggle={(v) => setFilter({ reasons: toggle(filter.reasons, v as ReasonKind) })}
+        limit={6}
+      />
 
       <CheckGroup
         title={t('filters.agent')}

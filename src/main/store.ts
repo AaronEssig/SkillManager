@@ -77,10 +77,11 @@ export class ResultsStore {
 
   async put(result: ScanResult, raw?: unknown): Promise<void> {
     await this.load()
-    this.results[result.skillId] = result
+    // first the report: whoever sees the result can read it
     if (raw !== undefined) {
       await writeFileAtomic(this.reportFile(result.skillId), JSON.stringify(raw))
     }
+    this.results[result.skillId] = result
     this.scheduleSave()
   }
 

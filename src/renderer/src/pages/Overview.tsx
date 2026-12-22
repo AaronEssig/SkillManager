@@ -1,7 +1,8 @@
 import { useMemo, type ReactElement } from 'react'
 import { isRiskyGap, openGaps } from '@shared/coverage'
-import { isOutdated, securityStatus } from '@shared/filters'
+import { isOutdated, securityStatus, sortSkills } from '@shared/filters'
 import type { SecurityStatus } from '@shared/types'
+import { verdictOf } from '@shared/verdict'
 import { SkillspectorSetup } from '../components/Common'
 import { IconScan } from '../components/Icons'
 import { STATUS_ORDER, StatusPill } from '../components/Verdict'
@@ -43,12 +44,11 @@ export function Overview(): ReactElement {
         agents.set(id, a)
       })
     }
-    const attention = skills
-      .filter((s) => {
-        const st = securityStatus(results[s.id], reviewed)
-        return st === 'danger' || st === 'caution'
-      })
-      .sort((a, b) => (results[b.id]?.score ?? 0) - (results[a.id]?.score ?? 0))
+    const flagged = skills.filter((s) => {
+      const st = securityStatus(results[s.id], reviewed)
+      return st === 'danger' || st === 'caution'
+    })
+    const attention = sortSkills(flagged, 'risk', 'desc', results, reviewed)
     return {
       byStatus,
       agents: [...agents].sort((a, b) => b[1].count - a[1].count),
@@ -163,6 +163,7 @@ export function Overview(): ReactElement {
               <div>
                 {stats.attention.slice(0, 8).map((s) => {
                   const r = results[s.id]
+                  const reason = verdictOf(r)?.reasons[0]
                   const top = r?.findings[0]
                   const hidden = openGaps(r?.gaps, reviewed).find(isRiskyGap)
                   return (
@@ -170,9 +171,11 @@ export function Overview(): ReactElement {
                       <span style={{ minWidth: 0 }}>
                         <span className="name">{s.name}</span>
                         <span className="sub" style={{ display: 'block' }}>
-                          {hidden && r?.recommendation !== 'DO_NOT_INSTALL'
-                            ? t('gap.riskyShort', { file: hidden.file })
-                            : top
+                          {reason
+                            ? `${t(`reason.${reason.kind}`)}${reason.places[0]?.file ? `: ${reason.places[0].file}` : ''}`
+                            : hidden && r?.recommendation !== 'DO_NOT_INSTALL'
+                              ? t('gap.riskyShort', { file: hidden.file })
+                              : top
                               ? `${top.category}: ${top.pattern}`
                               : s.agentNames.join(', ')}
                         </span>

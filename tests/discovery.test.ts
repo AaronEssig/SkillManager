@@ -111,6 +111,27 @@ describe('inspectSkillFiles', () => {
     expect(b.fingerprint).not.toBe(a.fingerprint)
   })
 
+  it('lists every file that SkillSpector reads, also in the folders of editors', async () => {
+    const dir = await makeTree({
+      'SKILL.md': skillMd('x', 'X'),
+      '.git/config': '',
+      '.hidden/a.md': '',
+      '.vscode/tasks.json': '{}',
+      'lib/__pycache__/a.pyc': '',
+      'lib/.DS_Store': '',
+      'node_modules/a/index.js': '',
+      // a file, not the folder of a tool
+      'docs/venv': 'text'
+    })
+    expect((await inspectSkillFiles(dir)).files.map((f) => f.relPath)).toEqual(['.hidden/a.md', '.vscode/tasks.json', 'SKILL.md', 'docs/venv'])
+  })
+
+  it('says so when folders were too deep to look into', async () => {
+    const root = await makeTree({ 'SKILL.md': skillMd('s', 'S'), 'a/b/c/run.sh': 'echo hi\n', 'z.md': 'text' })
+    expect(await inspectSkillFiles(root, { maxDepth: 2 })).toMatchObject({ truncated: true, fileCount: 2 })
+    expect(await inspectSkillFiles(root, { maxDepth: 3 })).toMatchObject({ truncated: false, fileCount: 3 })
+  })
+
   it('reports skills without scripts', async () => {
     const root = await makeTree({ 'SKILL.md': skillMd('s', 'S'), 'notes.txt': 'x' })
     expect((await inspectSkillFiles(root)).hasScripts).toBe(false)

@@ -56,7 +56,7 @@ Startet die App mit `/tmp/demo-home` als Home-Ordner und `/tmp/demo-data` für i
 | `src/main` | Electron-Hauptprozess: Skills finden (`discovery`), SkillSpector ausführen (`skillspector`), Einstellungen und Ergebnisse (`store.ts`), IPC |
 | `src/preload` | Die kleine, typisierte Brücke zwischen Hauptprozess und Oberfläche |
 | `src/renderer` | Die Oberfläche (React): Seiten, Komponenten, Styles, Übersetzungen (`src/renderer/src/i18n`) |
-| `src/shared` | Code für beide Seiten: Agent-Liste, Typen, Filter, Suche, Export, Auswertung der Berichte |
+| `src/shared` | Code für beide Seiten: Agent-Liste, Typen, eigene Prüfungen (`checks`), Urteil, Filter, Suche, Export, Auswertung der Berichte |
 | `tests` | Unit-Tests (Vitest) |
 | `e2e` | End-to-End-Tests (Playwright), die die echte App mit einem Fake-SkillSpector starten |
 | `docs/design.md` | Das Design und die Gründe dafür (Englisch) |
@@ -90,6 +90,16 @@ Baut die App und führt die End-to-End-Tests aus. Unter Linux ohne Bildschirm `x
 Agents und ihre Skill-Ordner stehen in [`src/shared/agents.ts`](src/shared/agents.ts). Jeder Eintrag hat die Ordner im Home-Ordner (`global`) und die Ordner innerhalb eines Projekts (`project`). Schreibe Pfade mit `~` und `/`; die App wandelt sie für jedes System um.
 
 Füge bitte einen Link auf die Dokumentation des Agents hinzu, die den Ordner zeigt, im Pull Request oder als Kommentar neben dem Eintrag. Führe danach `npm test` aus: `tests/agents.test.ts` prüft, dass die IDs eindeutig und die Pfade richtig geschrieben sind.
+
+### Ein Urteil korrigieren oder eine Prüfung hinzufügen
+
+Wird ein harmloser Skill markiert oder ein schädlicher nicht, eröffne einen Fehlerbericht und nenne den Skill und seine Quelle.
+
+Die eigenen Prüfungen von SkillManager liegen in [`src/shared/checks`](src/shared/checks): `code.ts` für Befehle und Skripte, `prose.ts` für Anweisungen im Text, `hidden.ts` für versteckte Kommentare und Zeichen. Wie viel die Regeln von SkillSpector zählen, steht in [`src/shared/verdict.ts`](src/shared/verdict.ts). Das [Design](docs/design.md) erklärt Stufen und Punkte (Englisch).
+
+- Ergänze in `tests/checks.test.ts` zwei Beispiele: etwas Schädliches, das die Regel finden muss, und etwas Harmloses, das ähnlich aussieht und das sie in Ruhe lassen muss. Schreibe sie selbst; kopiere bitte keine echte Schadsoftware in das Repository.
+- Wähle die niedrigste Stufe, die passt. Ein eindeutiges Anzeichen macht einen Skill allein schon rot.
+- Erhöhe `CHECKS_VERSION` in `src/shared/checks/index.ts`, damit die App gespeicherte Ergebnisse noch einmal prüft.
 
 ### Texte ändern oder übersetzen
 

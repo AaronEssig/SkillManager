@@ -40,7 +40,7 @@ export function useVisibleSkills(): Skill[] {
       const rank = new Map(hits.map((id, i) => [id, i]))
       return [...filtered].sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0))
     }
-    return sortSkills(filtered, sortKey, sortDir, results)
+    return sortSkills(filtered, sortKey, sortDir, results, reviewed)
   }, [skills, results, reviewed, query, filter, sortKey, sortDir, duplicates, search])
 }
 

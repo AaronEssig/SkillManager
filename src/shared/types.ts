@@ -138,6 +138,8 @@ export interface Finding {
   surface?: string
   tags: string[]
   occurrences: FindingLocation[]
+  /** What SkillSpector's language model thinks is behind it (LLM mode only). */
+  intent?: 'malicious' | 'negligent' | 'benign'
 }
 
 export interface ScanResult {
@@ -173,6 +175,64 @@ export interface ScanResult {
   coverageMode?: CoverageMode
   /** Files SkillSpector could not inspect completely. */
   gaps?: CoverageGap[]
+  /** SkillManager's own checks. Missing in older results. */
+  checks?: OwnChecks
+}
+
+/** SkillManager's own checks, see src/shared/checks. */
+export type CheckId =
+  | 'reverse-shell'
+  | 'decoded-code'
+  | 'remote-code'
+  | 'data-theft'
+  | 'system-info'
+  | 'bad-address'
+  | 'privilege'
+  | 'persistence'
+  | 'hidden-run'
+  | 'miner'
+  | 'ransomware'
+  | 'spyware'
+  | 'destructive'
+  | 'protection-off'
+  | 'disguised-program'
+  | 'hidden-comment'
+  | 'invisible-text'
+  | 'override'
+  | 'safety-off'
+  | 'prompt-leak'
+  | 'role'
+  | 'steering'
+  | 'lure'
+  | 'attack-words'
+
+/**
+ * How much a hit says. "proof": enough on its own. "strong": worth a look,
+ * and dangerous together with another one. "weak": common in normal skills,
+ * counts only in combination.
+ */
+export type CheckLevel = 'proof' | 'strong' | 'weak'
+
+export interface CheckHit {
+  check: CheckId
+  level: CheckLevel
+  file: string
+  line: number
+  /** The line it was found in, shortened. */
+  snippet: string
+}
+
+/** The outcome of SkillManager's own checks for one skill. */
+export interface OwnChecks {
+  /** Version of the rules, see CHECKS_VERSION. */
+  version: number
+  /** Number of files read. */
+  files: number
+  hits: CheckHit[]
+  /** The skill is about security, so it names attacks as its subject. */
+  aboutSecurity?: boolean
+  /** Why the checks did not finish: "timeout" or a message. */
+  error?: string
 }
 
 export type CoverageMode = 'separate' | 'risk'
@@ -204,10 +264,12 @@ export interface GapReason {
   cause?: string
 }
 
-/** A file SkillSpector could not inspect completely. */
+/** A file SkillSpector could not inspect completely, or a folder of installed packages. */
 export interface CoverageGap {
-  /** Path relative to the skill folder, with "/" separators. */
+  /** Path relative to the skill folder, with "/" separators. A folder has one at the end. */
   file: string
+  /** How many files are in this folder. */
+  files?: number
   /** partial, skipped or failed. */
   outcome: string
   reasons: GapReason[]
@@ -217,11 +279,13 @@ export interface CoverageGap {
   mentions: FindingLocation[]
   weight: GapWeight
   signals: GapSignal[]
-  /** SHA-256 of the file at scan time. A review is bound to it. */
+  /** SHA-256 of the file, or of everything in the folder, at scan time. A review is bound to it. */
   sha256?: string
   size?: number
   /** The file could not be read, so it was not checked and cannot be marked as reviewed. */
   unreadable?: boolean
+  /** SkillManager's own checks read the whole file, or know that Python made this folder here. */
+  checked?: boolean
 }
 
 export type SecurityStatus = 'not-scanned' | 'safe' | 'unverified' | 'caution' | 'danger' | 'error'
@@ -281,8 +345,8 @@ export interface SkillspectorSettings {
   concurrency: number
   timeoutMinutes: number
   /**
-   * Count incomplete inspection (AE1) towards the risk score, as SkillSpector
-   * does on its own. Off by default: the files are listed separately.
+   * Leave the verdict to SkillSpector alone: no own checks, and incomplete
+   * inspection (AE1) counts towards the score, as it does in SkillSpector.
    */
   coverageGapsAsRisk: boolean
 }

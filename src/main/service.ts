@@ -1,7 +1,8 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import type { FileContent, ReviewError, SecretStatus } from '@shared/api'
-import { COVERAGE_BASELINE_YAML, reportGaps } from '@shared/coverage'
+import { CHECKS_VERSION } from '@shared/checks'
+import { COVERAGE_BASELINE_YAML, isComplete, reportGaps } from '@shared/coverage'
 import { applySettingsPatch, type SettingsPatch } from '@shared/settings'
 import type {
   DiscoveryResult,
@@ -13,7 +14,8 @@ import type {
   Skill,
   SkillspectorStatus
 } from '@shared/types'
-import { assessGaps, hashFile, resolveInside } from './coverage'
+import { gapsAfterChecks, type CheckOutcome } from './checks'
+import { assessGaps, identify } from './coverage'
 import { discoverSkills } from './discovery'
 import { buildLocations } from './discovery/locations'
 import { SecretStore, type Cipher } from './secrets'
@@ -22,6 +24,7 @@ import { locateSkillspector, loginShellPath } from './skillspector/locate'
 import { ScanQueue } from './skillspector/queue'
 import { baselineUnsupported, scanSkill } from './skillspector/scan'
 import { ResultsStore, ReviewsStore, SettingsStore, writeFileAtomic } from './store'
+import { textsOf } from './text'
 
 export interface ServiceDeps {
   userDataDir: string
@@ -29,6 +32,8 @@ export interface ServiceDeps {
   platform: NodeJS.Platform
   env: NodeJS.ProcessEnv
   cipher: Cipher
+  /** Runs the own checks on the given files of a skill. */
+  check: (skillDir: string, files: string[]) => Promise<CheckOutcome>
   emit: (event: ScanEvent) => void
 }
 
@@ -71,6 +76,7 @@ export class SkillManagerService {
     const next = await this.settingsStore.save(applySettingsPatch(current, patch))
     this.concurrency = next.skillspector.concurrency
     if (patch.skillspector?.executablePath !== undefined) this.skillspector = null
+    if (patch.skillspector?.coverageGapsAsRisk === false) void this.recheckResults()
     return next
   }
 
@@ -80,6 +86,7 @@ export class SkillManagerService {
     const result = await discoverSkills(locations)
     this.skills = new Map(result.skills.map((s) => [s.id, s]))
     this.lastDiscovery = result
+    void this.recheckResults()
     return result
   }
 
@@ -175,12 +182,53 @@ export class SkillManagerService {
     // SkillSpector versions without baselines: scan again the old way.
     if (request.baseline && baselineUnsupported(out)) out = await scanSkill({ ...request, baseline: undefined })
     if (out.cancelled) return 'cancelled'
-    if (out.result.status === 'ok') {
-      out.result.gaps = await assessGaps(skill.realPath, reportGaps(out.raw), skill.files)
+    let result = out.result
+    if (result.status === 'ok') {
+      result = settings.skillspector.coverageGapsAsRisk
+        ? { ...result, gaps: await assessGaps(skill.realPath, reportGaps(out.raw), skill.files) }
+        : await this.withChecks(skill, result, out.raw)
     }
-    await this.results.put(out.result, out.raw)
-    this.deps.emit({ type: 'result', result: out.result })
-    return out.result.status === 'ok' ? 'done' : 'failed'
+    await this.results.put(result, out.raw)
+    this.deps.emit({ type: 'result', result })
+    return result.status === 'ok' ? 'done' : 'failed'
+  }
+
+  // --- Own checks ---------------------------------------------------------
+
+  /** Adds the own checks and the files nobody could read completely. */
+  private async withChecks(skill: Skill, result: ScanResult, raw: unknown): Promise<ScanResult> {
+    const outcome = await this.deps.check(skill.realPath, skill.files.map((f) => f.relPath))
+    const checks = skill.filesTruncated ? { error: 'limit', ...outcome.checks } : outcome.checks
+    return { ...result, complete: isComplete(raw) ?? result.complete, checks, gaps: await gapsAfterChecks(skill.realPath, raw, outcome, skill.files) }
+  }
+
+  private rechecking: Promise<void> = Promise.resolve()
+
+  /**
+   * Runs the own checks on stored results that have none, or that were made
+   * with older rules, for example after an update of the app. This needs no
+   * new SkillSpector scan.
+   */
+  recheckResults(): Promise<void> {
+    this.rechecking = this.rechecking.then(() => this.recheckAll()).catch(() => undefined)
+    return this.rechecking
+  }
+
+  private async recheckAll(): Promise<void> {
+    if ((await this.getSettings()).skillspector.coverageGapsAsRisk) return
+    for (const skill of this.skills.values()) {
+      if (this.closing) return
+      const old = (await this.results.load())[skill.id]
+      if (old?.status !== 'ok' || old.fingerprint !== skill.fingerprint || old.checks?.version === CHECKS_VERSION) continue
+      const raw = await this.results.getRaw(skill.id)
+      // Only the report says which files SkillSpector did not read.
+      if (raw === null) continue
+      const result = await this.withChecks(skill, old, raw)
+      // A scan that finished in the meantime is newer.
+      if ((await this.results.load())[skill.id] !== old) continue
+      await this.results.put(result)
+      this.deps.emit({ type: 'result', result })
+    }
   }
 
   // --- Reviews ------------------------------------------------------------
@@ -203,9 +251,8 @@ export class SkillManagerService {
     const gap = (await this.results.load())[skillId]?.gaps?.find((g) => g.file === file)
     if (!gap?.sha256) return { reviews: await this.reviews.load(), error: 'not-scanned' }
     if (!reviewed) return { reviews: await this.reviews.set(gap.sha256, null) }
-    const abs = await resolveInside(skill.realPath, file)
-    const current = abs ? await hashFile(abs).catch(() => undefined) : undefined
-    if (current !== gap.sha256) {
+    const current = await identify(skill.realPath, file).catch(() => undefined)
+    if (current?.sha256 !== gap.sha256) {
       return { reviews: await this.reviews.load(), error: 'file-changed' }
     }
     return {
@@ -232,11 +279,11 @@ export class SkillManagerService {
       const len = Math.min(size, MAX_PREVIEW_BYTES)
       const buf = Buffer.alloc(len)
       await fh.read(buf, 0, len, 0)
-      const binary = buf.subarray(0, 8192).includes(0)
+      const text = textsOf(buf, relPath).at(0)
       return {
-        content: binary ? '' : buf.toString('utf8'),
+        content: text?.replaceAll('\0', '\u2400') ?? '',
         truncated: size > MAX_PREVIEW_BYTES,
-        binary,
+        binary: text === undefined,
         size
       }
     } finally {
@@ -261,7 +308,10 @@ export class SkillManagerService {
     return this.secrets.set(envName, value)
   }
 
+  private closing = false
+
   async shutdown(): Promise<void> {
+    this.closing = true
     this.queue.cancel()
     await this.results.flush()
   }

@@ -2,6 +2,7 @@
 // The field contract is documented in the SkillSpector README ("Machine-readable
 // output"). Unknown or missing fields are tolerated.
 
+import { isComplete } from './coverage'
 import type { Finding, FindingLocation, Recommendation, ScanResult, Severity } from './types'
 
 export const SEVERITIES: Severity[] = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']
@@ -42,17 +43,20 @@ function toLocation(v: unknown): FindingLocation | undefined {
   return { file, line }
 }
 
+const INTENTS = ['malicious', 'negligent', 'benign'] as const
+
 export function parseFinding(raw: unknown): Finding | undefined {
   if (!isObj(raw)) return undefined
   const severity = toSeverity(raw.severity) ?? 'LOW'
   const location = toLocation(raw.location)
+  const intent = INTENTS.find((i) => i === raw.intent)
   const occurrences = Array.isArray(raw.occurrences)
     ? raw.occurrences.map(toLocation).filter((x): x is FindingLocation => !!x)
     : []
   return {
     ruleId: str(raw.id) ?? str(raw.rule_id) ?? '?',
     category: str(raw.category) ?? 'Other',
-    pattern: str(raw.pattern) ?? str(raw.message) ?? '',
+    pattern: str(raw.pattern) ?? str(raw.message) ?? str(raw.explanation) ?? '',
     severity,
     confidence: Math.max(0, Math.min(1, num(raw.confidence) ?? 0)),
     file: location?.file,
@@ -63,7 +67,8 @@ export function parseFinding(raw: unknown): Finding | undefined {
     remediation: str(raw.remediation),
     surface: str(raw.surface),
     tags: Array.isArray(raw.tags) ? raw.tags.filter((t): t is string => typeof t === 'string') : [],
-    occurrences: occurrences.length ? occurrences : location ? [location] : []
+    occurrences: occurrences.length ? occurrences : location ? [location] : [],
+    ...(intent && { intent })
   }
 }
 
@@ -94,7 +99,7 @@ export function parseReport(raw: unknown): ParsedReport {
     severity: toSeverity(risk?.severity),
     recommendation: toRecommendation(risk?.recommendation),
     maxIssueSeverity: maxIssue === 'NONE' ? 'NONE' : toSeverity(maxIssue),
-    complete: typeof completeness.is_complete === 'boolean' ? completeness.is_complete : undefined,
+    complete: isComplete(raw),
     coveragePercent: num(completeness.coverage_percent),
     completenessStatus: str(completeness.status),
     llmRequested: typeof metadata.llm_requested === 'boolean' ? metadata.llm_requested : undefined,

@@ -2,7 +2,8 @@
 
 import { NO_REVIEWS, openGaps, type ReviewedHashes } from './coverage'
 import { isOutdated, securityStatus } from './filters'
-import type { ExportFormat, ScanResult, Skill } from './types'
+import type { CheckLevel, ExportFormat, ScanResult, Skill } from './types'
+import { verdictOf, type ReasonPlace } from './verdict'
 
 export interface ExportRow {
   name: string
@@ -17,6 +18,11 @@ export interface ExportRow {
   hasScripts: boolean
   specIssues: string
   status: string
+  /** What the reasons for the verdict add up to. Empty without own checks. */
+  points: number | ''
+  /** Why the skill got its verdict, the strongest reason first. */
+  reasons: string
+  /** SkillSpector's own recommendation, score and severity. */
   recommendation: string
   score: number | ''
   severity: string
@@ -30,8 +36,11 @@ export interface ExportRow {
   outdated: boolean
 }
 
+const placeText = (p: ReasonPlace | undefined): string => (p?.file ? `${p.file}${p.line ? ':' + p.line : ''}` : '')
+
 export function toRow(skill: Skill, result: ScanResult | undefined, reviewed: ReviewedHashes = NO_REVIEWS): ExportRow {
   const ok = result?.status === 'ok'
+  const verdict = verdictOf(result)
   return {
     name: skill.name,
     description: skill.description,
@@ -44,6 +53,10 @@ export function toRow(skill: Skill, result: ScanResult | undefined, reviewed: Re
     hasScripts: skill.hasScripts,
     specIssues: skill.specIssues.map((i) => i.code).join('; '),
     status: securityStatus(result, reviewed),
+    points: verdict?.points ?? '',
+    reasons: (verdict?.reasons ?? [])
+      .map((r) => `${r.kind} ${r.level}${placeText(r.places[0]) && ` (${placeText(r.places[0])})`}`)
+      .join(' | '),
     recommendation: ok ? result.recommendation ?? '' : '',
     score: ok && result.score !== undefined ? result.score : '',
     severity: ok ? result.severity ?? '' : '',
@@ -90,6 +103,9 @@ const STATUS_LABEL: Record<string, string> = {
   'not-scanned': 'Not scanned'
 }
 
+/** The words of the app. */
+const LEVEL_LABEL: Record<CheckLevel, string> = { proof: 'Clear sign', strong: 'Strong sign', weak: 'Weak sign' }
+
 export function toMarkdown(
   skills: Skill[],
   results: Record<string, ScanResult | undefined>,
@@ -105,19 +121,35 @@ export function toMarkdown(
     `Skills: ${rows.length} · Safe: ${count('safe')} · Not fully inspected: ${count('unverified')} · Caution: ${count('caution')} · Do not install: ${count('danger')} · Errors: ${count('error')} · Not scanned: ${count('not-scanned')}`,
     ''
   )
-  out.push('| Skill | Agents | Verdict | Score | Findings | Coverage | Path |', '|---|---|---|---|---|---|---|')
+  out.push('| Skill | Agents | Verdict | Points | SkillSpector score | Findings | Coverage | Path |', '|---|---|---|---|---|---|---|---|')
   for (const r of rows) {
     const coverage = r.coverage === '' ? '' : `${r.coverage}%${r.openGaps ? ` (${r.openGaps} open)` : ''}`
     out.push(
-      `| ${mdCell(r.name)} | ${mdCell(r.agents)} | ${STATUS_LABEL[r.status] ?? r.status}${r.outdated ? ' (outdated)' : ''} | ${r.score} | ${r.findings} | ${coverage} | \`${mdCell(r.path)}\` |`
+      `| ${mdCell(r.name)} | ${mdCell(r.agents)} | ${STATUS_LABEL[r.status] ?? r.status}${r.outdated ? ' (outdated)' : ''} | ${r.points} | ${r.score} | ${r.findings} | ${coverage} | \`${mdCell(r.path)}\` |`
     )
+  }
+  const withReasons = skills.filter((s) => (verdictOf(results[s.id])?.reasons.length ?? 0) > 0)
+  if (withReasons.length) {
+    out.push('', '## Reasons', '')
+    out.push('From 3 points on, a skill is marked "Caution". "Do not install" needs one clear sign or two strong signs.', '')
+    for (const s of withReasons) {
+      const v = verdictOf(results[s.id])!
+      out.push(`### ${s.name}: ${STATUS_LABEL[securityStatus(results[s.id], reviewed)]} (${v.points} points)`, '')
+      for (const r of v.reasons) {
+        for (const p of r.places) {
+          const by = p.source === 'skillspector' ? ` (SkillSpector ${p.ruleId} ${p.text})` : ''
+          out.push(`- **${LEVEL_LABEL[r.level]}** ${r.kind.replace(/-/g, ' ')}${p.file ? `, \`${placeText(p)}\`` : ''}${by}`)
+        }
+      }
+      out.push('')
+    }
   }
   const withFindings = skills.filter((s) => (results[s.id]?.findings.length ?? 0) > 0)
   if (withFindings.length) {
-    out.push('', '## Findings', '')
+    out.push('', '## Findings of SkillSpector', '')
     for (const s of withFindings) {
       const r = results[s.id]!
-      out.push(`### ${s.name} — ${STATUS_LABEL[securityStatus(r, reviewed)]} (score ${r.score ?? '–'})`, '')
+      out.push(`### ${s.name} (score ${r.score ?? '–'})`, '')
       for (const f of r.findings) {
         const where = f.file ? ` — \`${f.file}${f.line ? ':' + f.line : ''}\`` : ''
         out.push(`- **${f.severity}** ${f.ruleId} ${f.pattern} (${f.category})${where}`)
@@ -128,7 +160,7 @@ export function toMarkdown(
   const withGaps = skills.filter((s) => openGaps(results[s.id]?.gaps, reviewed).length > 0)
   if (withGaps.length) {
     out.push('', '## Files not fully inspected', '')
-    out.push('SkillSpector could not inspect these files completely. They are not counted in the score.', '')
+    out.push('Nobody could read these files completely, so they need a look by a person.', '')
     for (const s of withGaps) {
       out.push(`### ${s.name}`, '')
       for (const g of openGaps(results[s.id]?.gaps, reviewed)) {
@@ -138,7 +170,7 @@ export function toMarkdown(
       out.push('')
     }
   }
-  out.push('', '_Security results produced by NVIDIA SkillSpector. SkillManager is not affiliated with NVIDIA._', '')
+  out.push('', '_Findings and scores by NVIDIA SkillSpector, verdicts by SkillManager. SkillManager is not affiliated with NVIDIA._', '')
   return out.join('\n')
 }
 
@@ -168,6 +200,7 @@ export function toJson(
         specIssues: s.specIssues,
         fingerprint: s.fingerprint,
         status: securityStatus(results[s.id], reviewed),
+        verdict: verdictOf(results[s.id]) ?? null,
         reviewedFiles: (results[s.id]?.gaps ?? []).filter((g) => g.sha256 && reviewed.has(g.sha256)).map((g) => g.file),
         scan: results[s.id] ?? null,
         scanOutdated: isOutdated(s, results[s.id])

@@ -7,6 +7,7 @@
 // weight by where the file is and the results of a few own checks, and the
 // user can mark a file as reviewed; the mark is bound to the file's content.
 
+import { toolFolder } from './folders'
 import type { CoverageGap, FindingLocation, GapReason, GapSignal, GapWeight, SkillFile } from './types'
 
 /** The rule SkillSpector uses for incompletely inspected files. */
@@ -38,8 +39,28 @@ const str = (v: unknown): string | undefined => (typeof v === 'string' && v !== 
 const int = (v: unknown): number | undefined => (typeof v === 'number' && Number.isInteger(v) && v > 0 ? v : undefined)
 
 const GAP_OUTCOMES = new Set(['partial', 'skipped', 'failed'])
+/** Rules about programs that SkillSpector found and did not read. */
+const UNREAD_PROGRAM_RULES = new Set<unknown>(['SC8', 'SC9'])
 /** Unresolved references are caveats, not uninspected content. */
 const REFERENCE_REASONS = new Set(['reference_missing', 'reference_unresolved'])
+
+/**
+ * Whether SkillSpector inspected everything. It also calls an inspection
+ * incomplete if all files were read and it only does not know where a path in
+ * the text leads to, for example to a folder.
+ */
+export function isComplete(raw: unknown): boolean | undefined {
+  const c = isObj(raw) && isObj(raw.analysis_completeness) ? raw.analysis_completeness : {}
+  if (c.is_complete !== false) return c.is_complete === true ? true : undefined
+  const open = Array.isArray(c.ledger_exceptions) ? c.ledger_exceptions : []
+  return (
+    c.partially_inspected_files === 0 &&
+    c.entirely_uninspected_files === 0 &&
+    !(Array.isArray(c.limitations) && c.limitations.length) &&
+    open.length > 0 &&
+    open.every((e) => isObj(e) && e.phase === 'reference_resolution')
+  )
+}
 
 /** Normalizes a path from the report; undefined if it leaves the skill folder. */
 export function gapPath(v: unknown): string | undefined {
@@ -79,6 +100,12 @@ export function reportGaps(raw: unknown): ReportGap[] {
   const addReason = (g: ReportGap, r: GapReason): void => {
     if (!g.reasons.some((x) => x.code === r.code && x.message === r.message)) g.reasons.push(r)
   }
+  /** Installed packages can be thousands of files. They are one gap per folder. */
+  const getFolder = (folder: string): ReportGap => {
+    const g = get(folder, 'skipped')
+    addReason(g, { code: folder.endsWith('__pycache__/') ? 'python_cache' : 'installed_packages', message: '' })
+    return g
+  }
 
   const completeness = isObj(raw.analysis_completeness) ? raw.analysis_completeness : {}
   const ledger = Array.isArray(completeness.ledger_exceptions) ? completeness.ledger_exceptions : []
@@ -90,6 +117,11 @@ export function reportGaps(raw: unknown): ReportGap[] {
     if (e.phase === 'reference_resolution' || REFERENCE_REASONS.has(code)) continue
     const file = gapPath(e.path)
     if (!file) continue
+    const folder = toolFolder(file)
+    if (folder) {
+      getFolder(folder)
+      continue
+    }
     const g = get(file, outcome)
     const diag = isObj(e.parser_diagnostic) ? e.parser_diagnostic : {}
     addReason(g, {
@@ -104,18 +136,25 @@ export function reportGaps(raw: unknown): ReportGap[] {
     }
   }
 
+  const findings = [...(Array.isArray(raw.suppressed) ? raw.suppressed : []), ...(Array.isArray(raw.issues) ? raw.issues : [])].filter(isObj)
+
+  // The verdict leaves these findings out (see verdict.ts), so the folder has to be in the list.
+  for (const f of findings) {
+    if (!UNREAD_PROGRAM_RULES.has(f.id) && !UNREAD_PROGRAM_RULES.has(f.rule_id)) continue
+    const folder = toolFolder(gapPath(isObj(f.location) ? f.location.file : undefined) ?? '')
+    if (folder) getFolder(folder)
+  }
+
   // AE1 findings name the incompletely inspected file and where it is used.
-  const ae1 = [
-    ...(Array.isArray(raw.suppressed) ? raw.suppressed : []),
-    ...(Array.isArray(raw.issues) ? raw.issues : [])
-  ].filter((f): f is Obj => isObj(f) && (f.id === GAP_RULE || f.rule_id === GAP_RULE))
-  for (const f of ae1) {
+  for (const f of findings) {
+    if (f.id !== GAP_RULE && f.rule_id !== GAP_RULE) continue
     const evidence = isObj(f.evidence) ? f.evidence : {}
     const fromText = str(f.finding)?.match(/^(.+?) \((?:partial|skipped|failed)\)$/)?.[1]
     const file = gapPath(evidence.target_path) ?? gapPath(fromText)
     if (!file) continue
-    const g = get(file, str(evidence.target_disposition) ?? 'partial')
-    for (const r of Array.isArray(evidence.reasons) ? evidence.reasons : []) {
+    const folder = toolFolder(file)
+    const g = folder ? getFolder(folder) : get(file, str(evidence.target_disposition) ?? 'partial')
+    for (const r of !folder && Array.isArray(evidence.reasons) ? evidence.reasons : []) {
       if (!isObj(r)) continue
       const code = str(r.reason_code) ?? 'unknown'
       if (g.reasons.some((x) => x.code === code)) continue
@@ -129,6 +168,13 @@ export function reportGaps(raw: unknown): ReportGap[] {
   }
 
   return [...byFile.values()].sort((a, b) => a.file.localeCompare(b.file))
+}
+
+/** Archives and Office files that SkillSpector opened. It lists what is in them as "file!/entry". */
+export function openedArchives(raw: unknown): string[] {
+  const components = isObj(raw) && Array.isArray(raw.components) ? raw.components : []
+  const names = components.map((c) => (isObj(c) ? /^(.+?)!\//.exec(str(c.path) ?? '')?.[1] : undefined))
+  return [...new Set(names.filter((n) => n !== undefined))]
 }
 
 const NEUTRAL_EXT = new Set([
@@ -148,15 +194,17 @@ function ext(file: string): string {
   return i > 0 ? base.slice(i + 1).toLowerCase() : ''
 }
 
+/** Pictures, fonts, sound and video. */
+export const isAsset = (file: string): boolean => NEUTRAL_EXT.has(ext(file))
+
 /** Weight of a gap by where the file is and what it is. */
 export function gapWeight(file: string, info?: Pick<SkillFile, 'isScript' | 'isExecutable'>): GapWeight {
   const parts = file.toLowerCase().split('/')
   if (parts.length === 1 && parts[0] === 'skill.md') return 'high'
   if (info?.isScript || info?.isExecutable) return 'high'
   if (parts.slice(0, -1).some((p) => RUN_DIRS.has(p))) return 'high'
-  if (CODE_EXT.has(ext(file))) return 'high'
-  if (NEUTRAL_EXT.has(ext(file))) return 'neutral'
-  return 'low'
+  if (CODE_EXT.has(ext(file)) || toolFolder(file)) return 'high'
+  return isAsset(file) ? 'neutral' : 'low'
 }
 
 // Zero-width and invisible format characters, bidi controls and Unicode tag
@@ -203,9 +251,9 @@ export function isReviewed(gap: CoverageGap, reviewed: ReviewedHashes): boolean 
   return !!gap.sha256 && reviewed.has(gap.sha256)
 }
 
-/** Gaps that still need a look: not neutral and not reviewed. */
+/** Gaps that still need a look: not neutral, not reviewed, and not read by the own checks. */
 export function openGaps(gaps: CoverageGap[] | undefined, reviewed: ReviewedHashes = NO_REVIEWS): CoverageGap[] {
-  return (gaps ?? []).filter((g) => g.weight !== 'neutral' && !isReviewed(g, reviewed))
+  return (gaps ?? []).filter((g) => g.weight !== 'neutral' && !g.checked && !isReviewed(g, reviewed))
 }
 
 /** A gap in code that runs with content that hides something. */

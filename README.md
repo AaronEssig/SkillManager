@@ -2,27 +2,28 @@
 
 **See every AI agent skill installed on your computer, search and filter them, and check them for security problems with [NVIDIA SkillSpector](https://github.com/NVIDIA/SkillSpector).**
 
-SkillManager is a desktop app for macOS and Windows (Linux works too). It finds the `SKILL.md` skills of Claude Code, Codex, Gemini CLI, Cursor, GitHub Copilot, OpenCode and many other agents, shows them in one list and runs SkillSpector on them with one click.
+SkillManager is a desktop app for macOS and Windows (Linux works too). It finds the `SKILL.md` skills of Claude Code, Codex, Gemini CLI, Cursor, GitHub Copilot, OpenCode and many other agents, shows them in one list and checks them with one click: with SkillSpector and with its own checks. Every verdict names its reasons.
 
 [Deutsche Version](README.de.md)
 
-![SkillManager scans ten skills with SkillSpector, filters the risky one, shows its findings and searches the skill texts](docs/demo.gif)
+![SkillManager scans ten skills with SkillSpector, filters the risky one, shows the reasons for its verdict and searches the skill texts](docs/demo.gif)
 
 ## Features
 
 - **One list for all agents.** Skills from user folders, plugins, your project folders and any other folder you add. Skills reached through several folders or links, and identical copies installed for several agents, appear once with all their folders.
 - **Search** across names, descriptions, the full `SKILL.md` text, paths, plugins and allowed tools.
-- **Filters that combine:** verdict, agent, installed as (user / project / plugin / custom), plugin, worst finding severity, minimum risk score, finding category, contains scripts, format problems, duplicate names, changed since the last scan. Quick filters for the common cases.
+- **Filters that combine:** verdict, signs found, agent, installed as (user / project / plugin / custom), plugin, SkillSpector's worst finding, score and category, contains scripts, format problems, duplicate names, changed since the last scan. Quick filters for the common cases.
 - **Security scans with SkillSpector** for one skill, a selection, the filtered list or everything, several in parallel. Results are saved and marked when a skill changes after its scan.
-- **Files that were not fully inspected are shown separately.** When SkillSpector cannot read part of a file (too large, a format its parser does not handle), the app does not count that as a risk. The skill is marked *Partly inspected*, and the Security tab lists the files with the reason, the lines and simple checks for hidden content. A gap only turns a skill red when it is in a file that runs (script, hook, `SKILL.md`) and the file contains hidden or encoded content. You can mark a file as reviewed; the mark ends when the file changes. A setting brings back SkillSpector's own behaviour, which counts such gaps as risk.
-- **Findings you can act on:** severity, location (file and line), why it matters, how to fix it, the code, and the full JSON report.
+- **A verdict with reasons.** SkillSpector's score also rises for things that useful skills do, such as reading an API key or calling a server. SkillManager therefore reads every text file of a skill itself and combines what it finds with those SkillSpector rules that tell harmful skills from harmless ones. The Security tab lists each reason with file and line, and how much it counts. SkillSpector's own score stays visible, and a setting shows its verdict alone.
+- **Files nobody could read are shown separately.** SkillManager also reads large text files that SkillSpector only reads in part. What remains, such as compiled programs, does not count as a risk, but the skill is marked *Partly inspected* and the files are listed. You can mark a file as reviewed; the mark ends when the file changes.
+- **Findings you can act on:** for every SkillSpector finding the severity, location (file and line), why it matters, how to fix it, the code, and the full JSON report.
 - **Format check** against the [Agent Skills specification](https://agentskills.io) (frontmatter, name, description).
 - **Skill details:** description, agents, folders, plugin, license, allowed tools, rendered and raw `SKILL.md`, and a file viewer. Files are only displayed, never run.
-- **Export** the list with verdicts, all folders and the inspection coverage as JSON, CSV or Markdown.
+- **Export** the list with verdicts, their reasons, all folders and the inspection coverage as JSON, CSV or Markdown.
 - **Actions:** show in folder, open `SKILL.md` in your editor, copy the path, move a skill to the trash (with confirmation).
 - English and German, light and dark theme.
 
-![Findings of a risky skill](docs/screenshots/security.png)
+![The reasons for the verdict on a risky skill](docs/screenshots/security.png)
 
 ## Supported agents
 
@@ -95,7 +96,7 @@ Then click *Check again* in SkillManager.
 
 ## Privacy and safety
 
-- SkillManager reads skill folders; it never runs a skill's scripts.
+- SkillManager reads skill folders; it never runs a skill's scripts. Its own checks work offline.
 - `SKILL.md` is rendered without HTML, remote images are not loaded and links open in your browser.
 - Nothing leaves your computer except what SkillSpector sends during a scan (see above).
 - Skills are only moved to the trash after you confirm, and plugin skills cannot be removed this way (uninstall the plugin instead).
@@ -106,7 +107,7 @@ Then click *Check again* in SkillManager.
 - SkillManager is open source under the [MIT license](LICENSE).
 - [NVIDIA SkillSpector](https://github.com/NVIDIA/SkillSpector) is open source under the Apache-2.0 license. SkillManager does not contain or redistribute it; it runs the copy you install yourself.
 - SkillManager is an independent project. It is not affiliated with, endorsed by or sponsored by NVIDIA. NVIDIA and SkillSpector are trademarks of NVIDIA Corporation and are used here only to name the tool SkillManager works with. The same applies to the names of the agents listed above.
-- SkillSpector's verdicts are automated estimates. A "Safe" verdict is not a guarantee.
+- All verdicts are automated estimates. "Safe" means that no sign of harm was found; it is not a guarantee. Only install skills from sources you trust.
 
 ## Development
 

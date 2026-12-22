@@ -1,24 +1,7 @@
 import fs from 'node:fs/promises'
 import type { Dirent } from 'node:fs'
 import path from 'node:path'
-
-/** Folders that never contain skills of their own and can be huge. */
-export const SKIP_DIRS = new Set([
-  'node_modules',
-  '.git',
-  '.hg',
-  '.svn',
-  '__pycache__',
-  '.venv',
-  'venv',
-  '.tox',
-  '.mypy_cache',
-  '.pytest_cache',
-  '.ruff_cache',
-  '.idea',
-  '.vscode',
-  '.DS_Store'
-])
+import { SKIP_DIRS } from '@shared/folders'
 
 export function isSkillMdName(name: string): boolean {
   return name.toLowerCase() === 'skill.md'

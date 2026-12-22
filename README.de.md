@@ -2,27 +2,28 @@
 
 **Alle auf deinem Computer installierten KI-Agent-Skills ansehen, durchsuchen, filtern und mit [NVIDIA SkillSpector](https://github.com/NVIDIA/SkillSpector) auf Sicherheitsprobleme prüfen.**
 
-SkillManager ist eine Desktop-App für macOS und Windows (Linux funktioniert auch). Sie findet die `SKILL.md`-Skills von Claude Code, Codex, Gemini CLI, Cursor, GitHub Copilot, OpenCode und vielen weiteren Agents, zeigt sie in einer Liste und prüft sie mit einem Klick mit SkillSpector.
+SkillManager ist eine Desktop-App für macOS und Windows (Linux funktioniert auch). Sie findet die `SKILL.md`-Skills von Claude Code, Codex, Gemini CLI, Cursor, GitHub Copilot, OpenCode und vielen weiteren Agents, zeigt sie in einer Liste und prüft sie mit einem Klick: mit SkillSpector und mit eigenen Prüfungen. Jedes Urteil nennt seine Gründe.
 
 [English version](README.md)
 
-![SkillManager prüft zehn Skills mit SkillSpector, filtert den riskanten heraus, zeigt seine Funde und durchsucht die Skill-Texte](docs/demo.gif)
+![SkillManager prüft zehn Skills mit SkillSpector, filtert den riskanten heraus, zeigt die Gründe für sein Urteil und durchsucht die Skill-Texte](docs/demo.gif)
 
 ## Funktionen
 
 - **Eine Liste für alle Agents.** Skills aus Benutzerordnern, Plugins, deinen Projektordnern und beliebigen weiteren Ordnern. Skills, die über mehrere Ordner oder Links erreichbar sind, und gleiche Kopien für mehrere Agents erscheinen nur einmal, mit allen Ordnern.
 - **Suche** in Namen, Beschreibungen, dem ganzen `SKILL.md`-Text, Pfaden, Plugins und erlaubten Tools.
-- **Kombinierbare Filter:** Urteil, Agent, installiert als (Benutzer / Projekt / Plugin / eigener Ordner), Plugin, schwerster Fund, Mindest-Risikowert, Fund-Kategorie, enthält Skripte, Formatprobleme, doppelte Namen, seit der letzten Prüfung geändert. Schnellfilter für die häufigsten Fälle.
+- **Kombinierbare Filter:** Urteil, gefundene Anzeichen, Agent, installiert als (Benutzer / Projekt / Plugin / eigener Ordner), Plugin, schwerster Fund, Risikowert und Kategorie von SkillSpector, enthält Skripte, Formatprobleme, doppelte Namen, seit der letzten Prüfung geändert. Schnellfilter für die häufigsten Fälle.
 - **Sicherheitsprüfung mit SkillSpector** für einen Skill, eine Auswahl, die gefilterte Liste oder alle, mehrere gleichzeitig. Ergebnisse werden gespeichert und markiert, wenn sich ein Skill nach der Prüfung ändert.
-- **Nicht vollständig geprüfte Dateien werden getrennt gezeigt.** Kann SkillSpector einen Teil einer Datei nicht lesen (zu groß, ein Format, das sein Parser nicht versteht), zählt die App das nicht als Risiko. Der Skill wird als *Teilweise geprüft* markiert, und der Reiter Sicherheit listet die Dateien mit Grund, Zeilen und einfachen Prüfungen auf versteckten Inhalt. Rot wird ein Skill dadurch nur, wenn die Lücke in einer ausgeführten Datei liegt (Skript, Hook, `SKILL.md`) und die Datei versteckten oder kodierten Inhalt enthält. Du kannst eine Datei als geprüft markieren; die Markierung gilt nur, solange sich die Datei nicht ändert. Eine Einstellung stellt das Verhalten von SkillSpector wieder her, das solche Lücken als Risiko zählt.
-- **Verständliche Funde:** Schweregrad, Stelle (Datei und Zeile), warum es wichtig ist, wie man es behebt, der Code und der vollständige JSON-Bericht.
+- **Ein Urteil mit Gründen.** Der Risikowert von SkillSpector steigt auch bei Dingen, die nützliche Skills tun, etwa einen API-Schlüssel lesen oder einen Server aufrufen. SkillManager liest deshalb jede Textdatei eines Skills selbst und kombiniert seine Funde mit den SkillSpector-Regeln, die schädliche von harmlosen Skills unterscheiden. Der Reiter Sicherheit nennt jeden Grund mit Datei und Zeile und wie stark er zählt. Der Risikowert von SkillSpector bleibt sichtbar, und eine Einstellung zeigt nur dessen Urteil.
+- **Dateien, die niemand lesen konnte, werden getrennt gezeigt.** SkillManager liest auch große Textdateien, die SkillSpector nur teilweise liest. Was übrig bleibt, etwa kompilierte Programme, zählt nicht als Risiko, aber der Skill wird als *Teilweise geprüft* markiert und die Dateien werden aufgelistet. Du kannst eine Datei als geprüft markieren; die Markierung gilt nur, solange sich die Datei nicht ändert.
+- **Verständliche Funde:** zu jedem Fund von SkillSpector der Schweregrad, die Stelle (Datei und Zeile), warum er wichtig ist, wie man ihn behebt, der Code und der vollständige JSON-Bericht.
 - **Formatprüfung** nach der [Agent-Skills-Spezifikation](https://agentskills.io) (Frontmatter, Name, Beschreibung).
 - **Skill-Details:** Beschreibung, Agents, Ordner, Plugin, Lizenz, erlaubte Tools, `SKILL.md` formatiert und als Rohtext, und eine Dateiansicht. Dateien werden nur angezeigt, nie ausgeführt.
-- **Export** der Liste mit Urteilen, allen Ordnern und der Prüfabdeckung als JSON, CSV oder Markdown.
+- **Export** der Liste mit Urteilen, ihren Gründen, allen Ordnern und der Prüfabdeckung als JSON, CSV oder Markdown.
 - **Aktionen:** im Ordner zeigen, `SKILL.md` im Editor öffnen, Pfad kopieren, Skill in den Papierkorb legen (mit Rückfrage).
 - Deutsch und Englisch, helles und dunkles Design.
 
-![Funde eines riskanten Skills](docs/screenshots/security.png)
+![Die Gründe für das Urteil über einen riskanten Skill](docs/screenshots/security.png)
 
 ## Unterstützte Agents
 
@@ -95,7 +96,7 @@ Danach in SkillManager auf *Erneut prüfen* klicken.
 
 ## Datenschutz und Sicherheit
 
-- SkillManager liest Skill-Ordner; die Skripte eines Skills führt es nie aus.
+- SkillManager liest Skill-Ordner; die Skripte eines Skills führt es nie aus. Die eigenen Prüfungen arbeiten offline.
 - `SKILL.md` wird ohne HTML angezeigt, externe Bilder werden nicht geladen, Links öffnen sich im Browser.
 - Nichts verlässt deinen Computer außer dem, was SkillSpector bei einer Prüfung sendet (siehe oben).
 - Skills kommen nur nach deiner Bestätigung in den Papierkorb; Plugin-Skills lassen sich so nicht entfernen (stattdessen das Plugin deinstallieren).
@@ -106,7 +107,7 @@ Danach in SkillManager auf *Erneut prüfen* klicken.
 - SkillManager ist Open Source unter der [MIT-Lizenz](LICENSE).
 - [NVIDIA SkillSpector](https://github.com/NVIDIA/SkillSpector) ist Open Source unter der Apache-2.0-Lizenz. SkillManager enthält oder verbreitet es nicht, sondern startet die Kopie, die du selbst installierst.
 - SkillManager ist ein unabhängiges Projekt und steht in keiner Verbindung zu NVIDIA, wird von NVIDIA weder unterstützt noch gesponsert. NVIDIA und SkillSpector sind Marken der NVIDIA Corporation und werden hier nur genannt, um das Werkzeug zu bezeichnen, mit dem SkillManager arbeitet. Dasselbe gilt für die Namen der oben genannten Agents.
-- Die Urteile von SkillSpector sind automatische Einschätzungen. "Unbedenklich" ist keine Garantie.
+- Alle Urteile sind automatische Einschätzungen. "Unbedenklich" heißt, dass kein Anzeichen für Schaden gefunden wurde; eine Garantie ist es nicht. Installiere nur Skills aus Quellen, denen du vertraust.
 
 ## Entwicklung
 
