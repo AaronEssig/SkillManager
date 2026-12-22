@@ -278,6 +278,8 @@ of the public benchmark
 skills from plugins of known publishers. The benchmark is for academic
 research only. Nothing from it is in this repository, the samples in the tests
 are written for the tests, and we publish no results on it.
+[accuracy.md](accuracy.md) says how reliable the verdict is on skills that
+were not looked at before.
 
 **No trained model.** A text classifier trained on the same samples looked
 better at first, but it had mostly learned the writing style of the generated

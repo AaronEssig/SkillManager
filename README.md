@@ -94,6 +94,15 @@ Then click *Check again* in SkillManager.
 - **Static analysis** (default) runs on your computer and needs no account. SkillSpector looks up the names and versions of the skill's dependencies on [OSV.dev](https://osv.dev); set an offline OSV database folder in the settings to avoid that.
 - **Static + LLM analysis** adds a semantic review by a language model. The skill's files are sent to the provider you choose (NVIDIA Build, Anthropic, OpenAI, Azure OpenAI, Gemini on Google Cloud, AWS Bedrock, MiniMax, a local Ollama, any OpenAI-compatible endpoint, or a locally signed-in Claude, Gemini or OpenCode CLI). API keys are stored with your operating system's secure storage and are only passed to the scan process.
 
+## How reliable is the verdict?
+
+No automatic check finds everything, and none is always right.
+
+- **Harmless skills:** We scanned 407 skills from the collections of Anthropic, Hugging Face, Microsoft, OpenAI, Trail of Bits and Vercel that we had not looked at while writing the rules. SkillManager marked 381 (93.6 %) as *Safe*, 22 as *Caution* or *Partly inspected* and 4 as *Do not install*. Version 0.2.0 marked 224 (55.0 %) as *Safe* and 62 as *Do not install*. Most of the false alarms we saw there are corrected by now.
+- **Harmful skills:** Some will always get through, above all those that manipulate the agent in ordinary words. Look at the reasons in the Security tab, use SkillSpector's LLM analysis as a second opinion, and only install skills from sources you trust.
+
+[What we measured, what is not found and how to repeat it](docs/accuracy.md)
+
 ## Privacy and safety
 
 - SkillManager reads skill folders; it never runs a skill's scripts. Its own checks work offline.

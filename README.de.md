@@ -94,6 +94,15 @@ Danach in SkillManager auf *Erneut prüfen* klicken.
 - **Statische Analyse** (Standard) läuft auf deinem Computer und braucht kein Konto. SkillSpector schlägt Namen und Versionen der Abhängigkeiten eines Skills bei [OSV.dev](https://osv.dev) nach; mit einem Offline-OSV-Ordner in den Einstellungen lässt sich das vermeiden.
 - **Statische + LLM-Analyse** ergänzt eine inhaltliche Prüfung durch ein Sprachmodell. Die Dateien des Skills werden an den gewählten Anbieter geschickt (NVIDIA Build, Anthropic, OpenAI, Azure OpenAI, Gemini auf Google Cloud, AWS Bedrock, MiniMax, ein lokales Ollama, ein OpenAI-kompatibler Endpunkt oder eine lokal angemeldete Claude-, Gemini- oder OpenCode-CLI). API-Schlüssel liegen im sicheren Speicher deines Betriebssystems und werden nur an den Prüfprozess übergeben.
 
+## Wie zuverlässig ist das Urteil?
+
+Keine automatische Prüfung findet alles, und keine hat immer recht.
+
+- **Harmlose Skills:** Wir haben 407 Skills aus den Sammlungen von Anthropic, Hugging Face, Microsoft, OpenAI, Trail of Bits und Vercel geprüft, die wir uns beim Schreiben der Regeln nicht angesehen hatten. SkillManager stufte 381 (93,6 %) als *Unbedenklich* ein, 22 als *Vorsicht* oder *Teilweise geprüft* und 4 als *Nicht installieren*. Version 0.2.0 stufte 224 (55,0 %) als *Unbedenklich* und 62 als *Nicht installieren* ein. Die meisten Fehlalarme aus dieser Messung sind inzwischen behoben.
+- **Schädliche Skills:** Einige rutschen immer durch, vor allem solche, die den Agent mit ganz gewöhnlichen Worten lenken. Sieh dir die Gründe im Reiter Sicherheit an, nutze die LLM-Analyse von SkillSpector als zweite Meinung und installiere nur Skills aus Quellen, denen du vertraust.
+
+[Was wir gemessen haben, was nicht gefunden wird und wie du es nachmessen kannst](docs/accuracy.md) (englisch)
+
 ## Datenschutz und Sicherheit
 
 - SkillManager liest Skill-Ordner; die Skripte eines Skills führt es nie aus. Die eigenen Prüfungen arbeiten offline.
