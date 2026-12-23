@@ -95,7 +95,7 @@ function mdCell(v: unknown): string {
 }
 
 const STATUS_LABEL: Record<string, string> = {
-  safe: 'Safe',
+  safe: 'Nothing suspicious',
   unverified: 'Not fully inspected',
   caution: 'Caution',
   danger: 'Do not install',
@@ -123,7 +123,7 @@ export function toMarkdown(
   out.push('# SkillManager report', '')
   out.push(`Generated: ${generatedAt}  `)
   out.push(
-    `Skills: ${rows.length} · Safe: ${count('safe')} · Not fully inspected: ${count('unverified')} · Caution: ${count('caution')} · Do not install: ${count('danger')} · Errors: ${count('error')} · Not scanned: ${count('not-scanned')}`,
+    `Skills: ${rows.length} · Nothing suspicious: ${count('safe')} · Not fully inspected: ${count('unverified')} · Caution: ${count('caution')} · Do not install: ${count('danger')} · Errors: ${count('error')} · Not scanned: ${count('not-scanned')}`,
     ''
   )
   out.push('| Skill | Agents | Verdict | Points | SkillSpector score | Findings | Coverage | Path |', '|---|---|---|---|---|---|---|---|')

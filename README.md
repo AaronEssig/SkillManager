@@ -112,8 +112,8 @@ The first command goes to the folder of the tool (in a copy of this repository),
 
 No automatic check finds everything, and none is always right.
 
-- **Harmless skills:** We scanned 407 skills from the collections of Anthropic, Hugging Face, Microsoft, OpenAI, Trail of Bits and Vercel that we had not looked at while writing the rules. SkillManager marked 381 (93.6 %) as *Safe*, 22 as *Caution* or *Partly inspected* and 4 as *Do not install*. Version 0.2.0 marked 224 (55.0 %) as *Safe* and 62 as *Do not install*. Most of the false alarms we saw there are corrected by now.
-- **Harmful skills:** Of 589 harmful skills from the collection SkillTrustBench that we had set aside for the measurement, SkillManager marked 55 (9.3 %) as *Safe*; with an [AI model that you train yourself](ai/README.md), none. In return, the model wrongly reports about one in seven harmless ones. This is no guarantee: of the skills that the directory ClawHub itself accuses of harm or deception, more than one in three gets through even with the model. Look at the reasons in the Security tab, use SkillSpector's LLM analysis as a second opinion, and only install skills from sources you trust.
+- **Harmless skills:** We scanned 407 skills from the collections of Anthropic, Hugging Face, Microsoft, OpenAI, Trail of Bits and Vercel that we had not looked at while writing the rules. SkillManager marked 381 (93.6 %) as *Nothing suspicious*, 22 as *Caution* or *Partly inspected* and 4 as *Do not install*. With version 0.2.0, only 224 (55.0 %) passed, and 62 were marked as *Do not install*. Most of the false alarms we saw there are corrected by now.
+- **Harmful skills:** Of 589 harmful skills from the collection SkillTrustBench that we had set aside for the measurement, SkillManager marked 55 (9.3 %) as *Nothing suspicious*; with an [AI model that you train yourself](ai/README.md), none. In return, the model wrongly reports about one in seven harmless ones. This is no guarantee: of the skills that the directory ClawHub itself accuses of harm or deception, more than one in three gets through even with the model. Look at the reasons in the Security tab, use SkillSpector's LLM analysis as a second opinion, and only install skills from sources you trust.
 
 [What we measured, what is not found and how to repeat it](docs/accuracy.md)
 
@@ -132,7 +132,7 @@ No automatic check finds everything, and none is always right.
 - SkillManager is an independent project. It is not affiliated with, endorsed by or sponsored by NVIDIA. NVIDIA and SkillSpector are trademarks of NVIDIA Corporation and are used here only to name the tool SkillManager works with. The same applies to the names of the agents listed above.
 - No AI model is included. The training tool loads a base model and collections of skills; [its guide](ai/README.md#data-and-licenses) names all of them. One of the collections may only be used for non-commercial purposes, so the same applies to every model that you train with it.
 - The app contains open-source libraries. Their licenses are in the program folder under `resources/licenses` (macOS: `SkillManager.app/Contents/Resources/licenses`).
-- All verdicts are automated estimates. "Safe" means that no sign of harm was found; it is not a guarantee. Only install skills from sources you trust.
+- All verdicts are automated estimates. "Nothing suspicious" means that no sign of harm was found; it is not a guarantee. Only install skills from sources you trust.
 
 ## Development
 

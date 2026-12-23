@@ -25,7 +25,7 @@ export const de: Messages = {
   'common.off': 'Aus',
 
   'status.not-scanned': 'Nicht geprüft',
-  'status.safe': 'Unbedenklich',
+  'status.safe': 'Unauffällig',
   'status.unverified': 'Teilweise geprüft',
   'status.caution': 'Vorsicht',
   'status.danger': 'Nicht installieren',
@@ -202,7 +202,7 @@ export const de: Messages = {
   'why.title': 'Gründe für das Urteil',
   'why.none': 'Keine Anzeichen für schädliches Verhalten gefunden. Keine automatische Prüfung findet alles, installiere also nur Skills aus Quellen, denen du vertraust.',
   'why.noneUnread': 'Keine Anzeichen für schädliches Verhalten gefunden, aber nicht alles war lesbar. Sieh dir die Dateien unten an.',
-  'why.noneAi': 'Keine Anzeichen für schädliches Verhalten gefunden. Aber das KI-Modell hat nicht alles angesehen, deshalb gilt dieser Skill nicht als unbedenklich.',
+  'why.noneAi': 'Keine Anzeichen für schädliches Verhalten gefunden. Aber das KI-Modell hat nicht alles angesehen, deshalb gilt dieser Skill nur als teilweise geprüft.',
   'why.weakOnly': 'Nur schwache Anzeichen. Sie kommen auch in normalen Skills vor und reichen allein nicht für eine Warnung.',
   'why.security': 'Dieser Skill handelt von Sicherheit und nennt Angriffe als Thema. Schwache Anzeichen zählen hier nicht.',
   'why.caution': 'Sieh dir die Stellen unten an, bevor du diesen Skill benutzt.',

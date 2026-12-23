@@ -99,7 +99,7 @@ test('scans all skills and shows the verdicts', async () => {
   await win.getByRole('button', { name: 'Scan all' }).click()
   const legend = win.locator('.legend')
   await expect(legend.getByRole('button', { name: /Do not install\s*1/ })).toBeVisible()
-  await expect(legend.getByRole('button', { name: /Safe\s*1/ })).toBeVisible()
+  await expect(legend.getByRole('button', { name: /Nothing suspicious\s*1/ })).toBeVisible()
   await expect(legend.getByRole('button', { name: /Caution\s*1/ })).toBeVisible()
   await expect(legend.getByRole('button', { name: /Partly inspected\s*1/ })).toBeVisible()
   await expect(win.locator('.attention-row', { hasText: 'risky-sync' })).toBeVisible()
@@ -171,7 +171,7 @@ test('lists files that were not fully inspected and marks them as reviewed', asy
   await expect(probe).toContainText('The parser hit its size limit')
   await probe.getByRole('button', { name: 'Mark as reviewed' }).click()
   await expect(probe.getByText('Reviewed', { exact: true })).toBeVisible()
-  await expect(win.locator('.tag')).toContainText('Safe')
+  await expect(win.locator('.tag')).toContainText('Nothing suspicious')
   await expect(win.locator('.reasons')).toContainText('No sign of harmful behaviour found')
 
   await routing.getByRole('button', { name: 'View file' }).click()
@@ -219,7 +219,7 @@ test('uses an AI model that the user chooses, and forgets it again', async () =>
   await win.locator('.row', { hasText: 'weather report' }).click()
   await win.getByRole('tab', { name: /Security/ }).click()
   await win.locator('.detail').getByRole('button', { name: 'Scan', exact: true }).last().click()
-  await expect(win.locator('.tag')).toContainText('Safe')
+  await expect(win.locator('.tag')).toContainText('Nothing suspicious')
 
   await win.getByRole('button', { name: /^Settings/ }).click()
   const section = win.getByRole('region', { name: 'AI model' })
@@ -258,7 +258,7 @@ test('uses an AI model that the user chooses, and forgets it again', async () =>
   await expect(section).toContainText('No model chosen')
   await win.getByRole('button', { name: /^Skills/ }).click()
   await win.getByRole('tab', { name: /Security/ }).click()
-  await expect(win.locator('.tag')).toContainText('Safe')
+  await expect(win.locator('.tag')).toContainText('Nothing suspicious')
   await win.getByRole('searchbox').fill('')
 })
 

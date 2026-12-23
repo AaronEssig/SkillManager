@@ -195,8 +195,9 @@ reference docs ended up as CAUTION or DO_NOT_INSTALL without any real finding.
   (`SKILL.md` at the root, scripts, executables, `scripts/`, `hooks/`,
   `bin/`, code extensions), neutral for images, fonts and media, low for the
   rest (references, docs, examples). Neutral gaps never count.
-- An open gap is no sign of harm, but it is no "safe" either: the skill is
-  *partly inspected* (yellow, hatched in the overview).
+- An open gap is no sign of harm, but such a skill does not count as *nothing
+  suspicious* either: it is *partly inspected* (yellow, hatched in the
+  overview).
 - **Reviewed mark**: the user can mark a gap's file as reviewed. The mark is
   stored in `reviews.json` under the file's SHA-256 at scan time and is only
   accepted if the file still has that hash; when the file changes, the mark
@@ -275,7 +276,9 @@ count towards the verdict".
 - **Status** (`securityStatus`): the verdict, if it is *Do not install* or
   *Caution*; otherwise *partly inspected* if a gap is open, SkillSpector
   stopped early, the own checks did not finish or an AI model (5.4) is in use
-  and has not read all of the skill; otherwise *safe*.
+  and has not read all of the skill; otherwise *nothing suspicious*. The code
+  and the CSV and JSON exports call this status `safe`. The app does not,
+  because no check can promise it.
 
 **Where the levels come from.** For every SkillSpector rule and every own
 check, we counted how often it hits harmful and harmless skills: in one half
@@ -374,9 +377,9 @@ order can be the purpose of one skill and an attack in another. The app
 A skill can be longer than the 1,000 pieces that the model looks at (about one
 in a thousand is), or have files that are larger than 1 MB or no text. Whoever
 hides something there must not get a clean result: the app and the tool say
-that not everything was read, and the app calls such a skill *Partly
-inspected* instead of *Safe*. Links are followed as long as they stay inside
-the skill.
+that not everything was read, and in the app, such a skill is *Partly
+inspected* instead of *Nothing suspicious*. Links are followed as long as they
+stay inside the skill.
 
 **Learning** (`train.py`). A network gives every token a number. The mean of
 the twelve highest ones is the strength of the piece, the strongest piece
@@ -453,14 +456,14 @@ reported.
 because the smaller weights still change its answers a little. The thresholds
 are set with 800 harmless skills of the store that were held back: the networks
 report about 10 % of them, the words about 4 %. That is strict. A harmful skill
-that is called *Safe* can do real damage, a false alarm costs a look at the
-lines that the app names. For the 604 harmful skills from above, 7 % and 3 %
-would do: together with the rules, none of them was called *Safe*. But many
-harmful skills of the store are harder to find. Of the 196 that accuracy.md
-speaks of, the rules alone call 72 % *Safe*. With the model, that depends on how
-strict it is, here on average over all pairs of the four networks:
+that gets through can do real damage, a false alarm costs a look at the lines
+that the app names. For the 604 harmful skills from above, 7 % and 3 % would
+do: together with the rules, none of them got through. But many harmful skills
+of the store are harder to find. Of the 196 that accuracy.md speaks of, 72 %
+get through with the rules alone. With the model, that depends on how strict it
+is, here on average over all pairs of the four networks:
 
-| Networks and words report about | Harmful skills still *Safe* | Harmless skills of the store that the model reports |
+| Networks and words report about | Harmful skills that still get through | Harmless skills of the store that the model reports |
 |---|---|---|
 | 7 % and 3 % | 44 % | 10 % |
 | 10 % and 4 % | 37 % | 13 % |
@@ -488,10 +491,10 @@ at every scanned skill, also at the ones that were scanned before. It computes
 with WebAssembly (`onnxruntime-web`): no Python, no separate library for every
 system, and the networks only reach the memory they were given. It does so in a
 separate thread, with up to four cores and ten minutes per skill. If that
-does not work, the skill is *Partly inspected* instead of *Safe*, and the
-details say why. The thread has a memory limit of its own, and it ends at once
-if the user cancels the scan or chooses another model. No text leaves the
-computer.
+does not work, the skill is *Partly inspected* instead of *Nothing suspicious*,
+and the details say why. The thread has a memory limit of its own, and it ends
+at once if the user cancels the scan or chooses another model. No text leaves
+the computer.
 
 **In the verdict** (5.3), a report of the model is one strong sign: 3 points,
 so *Caution*. The model is never enough for *Do not install*, because it can

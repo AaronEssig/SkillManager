@@ -73,7 +73,7 @@ If you made a mistake, add the same skill again with the other option: the last 
 
 ## How good is it?
 
-We trained a model exactly as this guide says, without own skills, and then showed it skills that it had not learned from. The table says how many of them SkillManager calls *Safe*. For harmful skills, fewer is better; for harmless ones, more.
+We trained a model exactly as this guide says, without own skills, and then showed it skills that it had not learned from. The table says how many of them SkillManager marks as *Nothing suspicious*. For harmful skills, fewer is better; for harmless ones, more.
 
 | Skills | SkillManager alone | With the AI model |
 | --- | --- | --- |
@@ -87,7 +87,7 @@ With the model, none of the 589 harmful skills got through, and 993 of all 1,049
 **This is no guarantee.** Nearly all harmful skills in the first row were made by a program that put attacks into harmless skills, and the model has learned from other skills that the same program made. So we also tried what it cannot know, both times with a simpler model that has only one network:
 
 - **New kinds of attacks.** For an experiment, we trained a model that had never seen six kinds of attacks, for example services that keep running in the background, changed settings files, and entries in the agent's memory. Of 98 skills with such attacks, SkillManager alone found 62, together with this model 91 (93%).
-- **Skills from a real directory.** ClawHub checks its skills itself and gives the reason for its verdict in one sentence. For a second experiment, we held back 196 skills whose reason speaks of harm or deception. SkillManager alone called 142 of them (72%) *Safe*, with the AI model still 73 (37%). So more than one in three gets through anyway. Many of these skills do not attack your computer but deceive you or others: they invent results, send data to an address that they do not name, or get around blocks.
+- **Skills from a real directory.** ClawHub checks its skills itself and gives the reason for its verdict in one sentence. For a second experiment, we held back 196 skills whose reason speaks of harm or deception. SkillManager alone marked 142 of them (72%) as *Nothing suspicious*, with the AI model still 73 (37%). So more than one in three gets through anyway. Many of these skills do not attack your computer but deceive you or others: they invent results, send data to an address that they do not name, or get around blocks.
 
 Your own model will be about as good, but not exactly the same, because every computer calculates a little differently. At the end, `train` measures it with the 55 harmful skills that SkillManager alone misses and with the 460 harmless ones. It may well miss one of the 55.
 
@@ -97,7 +97,7 @@ Do not measure your model with skills that you gave it to learn from: it only re
 
 - **Name a reason.** It shows the lines that resemble attacks. Whether there really is something harmful is for you to judge.
 - **Other languages.** The base model and nearly all skills in the collections are in English. In other languages its verdict is worth little.
-- **Read everything.** It does not read programs, PDFs and pictures. It also leaves out files larger than 1 MB, and in very long skills it stops after 1000 pieces, about 350 pages. If a text is missing because of that, the skill says so, and SkillManager does not call it *Safe*.
+- **Read everything.** It does not read programs, PDFs and pictures. It also leaves out files larger than 1 MB, and in very long skills it stops after 1000 pieces, about 350 pages. If a text is missing because of that, the skill says so, and its verdict is *Partly inspected* at best.
 - **Replace the fixed rules.** It adds to them. It does not see what is inside programs or what is only loaded later.
 - **Withstand targeted deception.** Someone who knows a model can change a text until it overlooks it.
 

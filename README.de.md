@@ -112,8 +112,8 @@ Der erste Befehl wechselt in den Ordner des Werkzeugs (in einer Kopie dieses Rep
 
 Keine automatische Prüfung findet alles, und keine hat immer recht.
 
-- **Harmlose Skills:** Wir haben 407 Skills aus den Sammlungen von Anthropic, Hugging Face, Microsoft, OpenAI, Trail of Bits und Vercel geprüft, die wir uns beim Schreiben der Regeln nicht angesehen hatten. SkillManager stufte 381 (93,6 %) als *Unbedenklich* ein, 22 als *Vorsicht* oder *Teilweise geprüft* und 4 als *Nicht installieren*. Version 0.2.0 stufte 224 (55,0 %) als *Unbedenklich* und 62 als *Nicht installieren* ein. Die meisten Fehlalarme aus dieser Messung sind inzwischen behoben.
-- **Schädliche Skills:** Von 589 schädlichen Skills aus der Sammlung SkillTrustBench, die wir für die Messung zurückgelegt hatten, stufte SkillManager 55 (9,3 %) als *Unbedenklich* ein, mit einem [selbst trainierten KI-Modell](ai/README.de.md) keinen. Dafür meldet das Modell ungefähr jeden siebten harmlosen zu Unrecht. Eine Garantie ist das nicht: Von den Skills, denen das Verzeichnis ClawHub selbst Schaden oder Täuschung vorwirft, rutscht auch mit dem Modell mehr als jeder dritte durch. Sieh dir die Gründe im Reiter Sicherheit an, nutze die LLM-Analyse von SkillSpector als zweite Meinung und installiere nur Skills aus Quellen, denen du vertraust.
+- **Harmlose Skills:** Wir haben 407 Skills aus den Sammlungen von Anthropic, Hugging Face, Microsoft, OpenAI, Trail of Bits und Vercel geprüft, die wir uns beim Schreiben der Regeln nicht angesehen hatten. SkillManager stufte 381 (93,6 %) als *Unauffällig* ein, 22 als *Vorsicht* oder *Teilweise geprüft* und 4 als *Nicht installieren*. Bei Version 0.2.0 bestanden nur 224 (55,0 %) die Prüfung, und 62 galten als *Nicht installieren*. Die meisten Fehlalarme aus dieser Messung sind inzwischen behoben.
+- **Schädliche Skills:** Von 589 schädlichen Skills aus der Sammlung SkillTrustBench, die wir für die Messung zurückgelegt hatten, stufte SkillManager 55 (9,3 %) als *Unauffällig* ein, mit einem [selbst trainierten KI-Modell](ai/README.de.md) keinen. Dafür meldet das Modell ungefähr jeden siebten harmlosen zu Unrecht. Eine Garantie ist das nicht: Von den Skills, denen das Verzeichnis ClawHub selbst Schaden oder Täuschung vorwirft, rutscht auch mit dem Modell mehr als jeder dritte durch. Sieh dir die Gründe im Reiter Sicherheit an, nutze die LLM-Analyse von SkillSpector als zweite Meinung und installiere nur Skills aus Quellen, denen du vertraust.
 
 [Was wir gemessen haben, was nicht gefunden wird und wie du es nachmessen kannst](docs/accuracy.md) (englisch)
 
@@ -132,7 +132,7 @@ Keine automatische Prüfung findet alles, und keine hat immer recht.
 - SkillManager ist ein unabhängiges Projekt und steht in keiner Verbindung zu NVIDIA, wird von NVIDIA weder unterstützt noch gesponsert. NVIDIA und SkillSpector sind Marken der NVIDIA Corporation und werden hier nur genannt, um das Werkzeug zu bezeichnen, mit dem SkillManager arbeitet. Dasselbe gilt für die Namen der oben genannten Agents.
 - Ein KI-Modell ist nicht enthalten. Das Werkzeug zum Trainieren lädt ein Grundmodell und Sammlungen von Skills; [seine Anleitung](ai/README.de.md#daten-und-lizenzen) nennt sie alle. Eine der Sammlungen darf nur für nicht kommerzielle Zwecke benutzt werden, deshalb gilt das auch für jedes Modell, das du damit trainierst.
 - Die App enthält Open-Source-Bibliotheken. Ihre Lizenzen liegen im Programmordner unter `resources/licenses` (macOS: `SkillManager.app/Contents/Resources/licenses`).
-- Alle Urteile sind automatische Einschätzungen. "Unbedenklich" heißt, dass kein Anzeichen für Schaden gefunden wurde; eine Garantie ist es nicht. Installiere nur Skills aus Quellen, denen du vertraust.
+- Alle Urteile sind automatische Einschätzungen. "Unauffällig" heißt, dass kein Anzeichen für Schaden gefunden wurde; eine Garantie ist es nicht. Installiere nur Skills aus Quellen, denen du vertraust.
 
 ## Entwicklung
 

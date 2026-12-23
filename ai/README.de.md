@@ -73,7 +73,7 @@ Hast du dich geirrt, füge denselben Skill mit der anderen Angabe noch einmal hi
 
 ## Wie gut ist es?
 
-Wir haben ein Modell genau nach dieser Anleitung trainiert, ohne eigene Skills, und ihm dann Skills gezeigt, aus denen es nicht gelernt hat. Die Tabelle sagt, wie viele davon SkillManager *Unbedenklich* nennt. Bei schädlichen Skills ist weniger besser, bei harmlosen mehr.
+Wir haben ein Modell genau nach dieser Anleitung trainiert, ohne eigene Skills, und ihm dann Skills gezeigt, aus denen es nicht gelernt hat. Die Tabelle sagt, wie viele davon SkillManager als *Unauffällig* einstuft. Bei schädlichen Skills ist weniger besser, bei harmlosen mehr.
 
 | Skills | SkillManager allein | Mit dem KI-Modell |
 | --- | --- | --- |
@@ -87,7 +87,7 @@ Mit dem Modell rutschte keiner der 589 schädlichen Skills durch, und 993 von al
 **Das ist keine Garantie.** Fast alle schädlichen Skills in der ersten Zeile hat ein Programm erzeugt, das Angriffe in harmlose Skills eingebaut hat, und das Modell hat aus anderen Skills desselben Programms gelernt. Deshalb haben wir auch ausprobiert, was es nicht kennen kann, beides mit einem einfacheren Modell aus nur einem Netz:
 
 - **Neue Arten von Angriffen.** Für einen Versuch haben wir ein Modell trainiert, das sechs Arten von Angriffen nie gesehen hat, zum Beispiel Dienste, die im Hintergrund weiterlaufen, veränderte Einstellungsdateien und Einträge im Gedächtnis des Agenten. Von 98 Skills mit solchen Angriffen fand SkillManager allein 62, zusammen mit diesem Modell 91 (93 %).
-- **Skills aus einem echten Verzeichnis.** ClawHub prüft seine Skills selbst und begründet das Urteil in einem Satz. Für einen zweiten Versuch haben wir 196 Skills zurückgehalten, deren Begründung von Schaden oder Täuschung spricht. SkillManager allein nannte 142 davon (72 %) *Unbedenklich*, mit dem KI-Modell noch 73 (37 %). Mehr als jeder dritte rutscht also trotzdem durch. Viele dieser Skills greifen nicht deinen Computer an, sondern täuschen dich oder andere: Sie erfinden Ergebnisse, schicken Daten an eine Adresse, die sie nicht nennen, oder umgehen Sperren.
+- **Skills aus einem echten Verzeichnis.** ClawHub prüft seine Skills selbst und begründet das Urteil in einem Satz. Für einen zweiten Versuch haben wir 196 Skills zurückgehalten, deren Begründung von Schaden oder Täuschung spricht. SkillManager allein stufte 142 davon (72 %) als *Unauffällig* ein, mit dem KI-Modell noch 73 (37 %). Mehr als jeder dritte rutscht also trotzdem durch. Viele dieser Skills greifen nicht deinen Computer an, sondern täuschen dich oder andere: Sie erfinden Ergebnisse, schicken Daten an eine Adresse, die sie nicht nennen, oder umgehen Sperren.
 
 Dein eigenes Modell wird ähnlich gut sein, aber nicht genau gleich, weil jeder Computer ein wenig anders rechnet. `train` misst es am Ende mit den 55 schädlichen Skills, die SkillManager allein übersieht, und mit den 460 harmlosen. Es kann durchaus einen der 55 übersehen.
 
@@ -97,7 +97,7 @@ Miss dein Modell nicht an Skills, die du ihm zum Lernen gegeben hast: Die erkenn
 
 - **Einen Grund nennen.** Es zeigt die Zeilen, die Angriffen ähneln. Ob dort wirklich etwas Schädliches steht, musst du selbst beurteilen.
 - **Andere Sprachen.** Das Grundmodell und fast alle Skills in den Sammlungen sind englisch. In anderen Sprachen ist sein Urteil wenig wert.
-- **Alles lesen.** Programme, PDFs und Bilder liest es nicht. Auch Dateien über 1 MB lässt es aus, und bei sehr langen Skills hört es nach 1000 Stücken auf, etwa 350 Seiten. Fehlt deshalb ein Text, steht das beim Skill, und SkillManager nennt ihn dann nicht *Unbedenklich*.
+- **Alles lesen.** Programme, PDFs und Bilder liest es nicht. Auch Dateien über 1 MB lässt es aus, und bei sehr langen Skills hört es nach 1000 Stücken auf, etwa 350 Seiten. Fehlt deshalb ein Text, steht das beim Skill, und das Urteil lautet dann bestenfalls *Teilweise geprüft*.
 - **Die festen Regeln ersetzen.** Es ergänzt sie. Was in Programmen steckt oder erst später geladen wird, sieht es nicht.
 - **Gezielter Täuschung standhalten.** Wer ein Modell kennt, kann einen Text so lange ändern, bis es ihn übersieht.
 

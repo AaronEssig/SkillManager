@@ -23,7 +23,7 @@ export const en = {
   'common.off': 'Off',
 
   'status.not-scanned': 'Not scanned',
-  'status.safe': 'Safe',
+  'status.safe': 'Nothing suspicious',
   'status.unverified': 'Partly inspected',
   'status.caution': 'Caution',
   'status.danger': 'Do not install',
@@ -200,7 +200,7 @@ export const en = {
   'why.title': 'Why this verdict',
   'why.none': 'No sign of harmful behaviour found. No automatic check finds everything, so only install skills from sources you trust.',
   'why.noneUnread': 'No sign of harmful behaviour found, but not everything could be read. Look at the files below.',
-  'why.noneAi': 'No sign of harmful behaviour found. But the AI model has not looked at everything, so this skill does not count as safe.',
+  'why.noneAi': 'No sign of harmful behaviour found. But the AI model has not looked at everything, so this skill only counts as partly inspected.',
   'why.weakOnly': 'Only weak signs. They are common in normal skills and do not raise an alarm on their own.',
   'why.security': 'This skill is about security, so it names attacks as its subject. Weak signs do not count here.',
   'why.caution': 'Look at the places below before you use this skill.',

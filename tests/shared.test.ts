@@ -282,6 +282,13 @@ describe('export', () => {
     expect(json.skills[1].verdict).toBeNull()
   })
 
+  it('does not call a skill safe', () => {
+    const md = exportContent('markdown', [skills[0]], { alpha: checked('alpha', []) }, '2026-01-01')
+    expect(md).toContain('· Nothing suspicious: 1 ·')
+    expect(md).toContain('| Nothing suspicious |')
+    expect(md).not.toMatch(/\bsafe\b/i)
+  })
+
   it('names the passage that the AI model reports', () => {
     const ai = { model: 'm', score: 4, reported: true, file: 'SKILL.md', first: 12, last: 14, snippet: 'text' }
     const r = { alpha: checked('alpha', [], { ai }) }
