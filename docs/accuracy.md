@@ -64,13 +64,44 @@ yourself, delete the folder: `npm install` and Python create it again.
 
 ## Harmful skills
 
-We give no percentage here. The collection of harmful skills that we used to
-find the rules is for academic research only, and most of its samples were
-written by a program, so a number would say little about real attacks.
+[SkillTrustBench](https://huggingface.co/datasets/cuhk-zhuque/SkillTrustBench),
+a public collection by the Tencent Zhuque Lab, has harmful and harmless
+skills. We scanned a random part of it after the rules were finished, and left
+out the skills that the collection itself only calls "suspicious". The table
+shows 1,164 skills that had no influence on the rules and none on how the
+[AI model](../ai/README.md) is trained:
 
-Research shows what to expect. [Demystifying Detectors Guarding Agent Skill
+| Skills | Safe | Caution | Do not install |
+|---|---|---|---|
+| 774 harmful ones | 80 (10.3 %) | 271 (35.0 %) | 423 (54.7 %) |
+| The same with the AI model | **50 (6.5 %)** | 251 (32.4 %) | 473 (61.1 %) |
+| 390 harmless ones | 375 (96.2 %) | 15 (3.8 %) | 0 |
+| The same with the AI model | 370 (94.9 %) | 20 (5.1 %) | 0 |
+
+So SkillManager warned about nine of ten harmful skills, and every *Do not
+install* was right. The 95 % confidence interval of the 10.3 % goes from 8.4 to
+12.7 %, that of the 6.5 % from 4.9 to 8.4 %.
+
+**Real attacks can be harder to find.** In 653 of the harmful skills, a program
+put the attack into a harmless skill. The other 121 are modelled on real
+attacks; SkillManager calls 3 of them *Safe*. But whoever writes a new one can
+change it until no tool notices. In the collection that we found the rules
+with, more harmful skills got through than here. It is for academic research
+only, so we publish no results on it.
+
+**What the AI model adds.** You can [train it
+yourself](../ai/README.md); without it, the first row counts. It finds 30 of
+the 80 harmful skills that the rules miss, among them all 19 that quietly set
+up a program that keeps running. It is weak at manipulation in ordinary words:
+2 of 22. In return, it reports some harmless skills by mistake. Of 144 skills
+by Anthropic, Hugging Face, OpenAI, Trail of Bits and Vercel that it did not
+know from its training, SkillManager calls 142 *Safe* without the model and 136
+with it. Five of the six new false alarms are skills about security.
+
+**Other tools.** [Demystifying Detectors Guarding Agent Skill
 Hubs](https://arxiv.org/pdf/2611.30913) compared scanners on 886 harmful and
-591 harmless skills:
+591 harmless skills of another collection, so these numbers cannot be compared
+directly with ours:
 
 | Scanner | Harmful skills found | Harmless skills flagged |
 |---|---|---|
@@ -83,7 +114,8 @@ LLM, but some will always get through. What it does not find:
 
 - **Manipulation in ordinary words.** A text that quietly pushes the agent
   towards a goal, without anything that is typical for an attack. Rules cannot
-  judge that, an LLM sometimes can.
+  judge that, and the AI model finds only little of it. A large language model
+  sometimes can.
 - **What is not in the folder.** Programs, packages and web pages that a skill
   loads later. They can change after the scan.
 - **What nobody can read.** Compiled programs, PDFs, databases and very large
@@ -96,6 +128,8 @@ LLM, but some will always get through. What it does not find:
 ## What you can do
 
 - Look at the reasons in the *Security* tab. They name the file and the line.
+- [Train the AI model](../ai/README.md) and choose it in the settings. It finds
+  about a third of the harmful skills that the rules miss.
 - Turn on the LLM mode of SkillSpector in the settings. In the study above it
   found clearly more. It uses your own account with the provider and sends the
   content of the skills there.
@@ -126,3 +160,9 @@ You should get the numbers of the current rules. The app finds one skill more
 than we counted: `frontend-design` (Anthropic) was among the skills we used
 while writing the rules, so it was left out. The numbers for 0.2.0 come from
 its own code and the same SkillSpector reports.
+
+For the harmful skills, use SkillTrustBench at revision `ef338a5`. They contain
+working attacks on agents and computers: keep them where no agent and no other
+program reads them, and never run them. The training tool names the [80 harmful
+skills that the rules miss](../ai/src/skillmanager_ai/sources.py) and measures
+every new model with them.

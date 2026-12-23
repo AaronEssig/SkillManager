@@ -39,6 +39,7 @@ Non-goals (v1)
 - Installing skills from marketplaces.
 - Editing skills inside the app (we open them in the user's editor instead).
 - Bundling SkillSpector or Python inside the app.
+- Shipping a trained AI model. The repository has the tool to train one (5.4).
 
 Anti-goals — the app has failed if it…
 
@@ -80,6 +81,7 @@ Anti-goals — the app has failed if it…
 │              plugin manifest, spec validation, hashing   │
 │ skillspector/ locate CLI → runner (spawn, JSON) → queue  │
 │ checks       own checks in a separate thread             │
+│ ai/          the user's AI model in a separate thread    │
 │ store/       settings.json, scan-results.json (userData) │
 │ secrets      API keys encrypted with safeStorage         │
 │ ipc          narrow, typed request/response + events     │
@@ -90,6 +92,7 @@ Anti-goals — the app has failed if it…
 │ Overview · Skills (filters, list, detail) · Settings     │
 └──────────────────────────────────────────────────────────┘
 src/shared: types, own checks, verdict, filter/sort logic, report parsing, export (pure, unit-tested)
+ai/: training tool for the AI model (Python, a program of its own)
 ```
 
 ### 5.1 Skill discovery
@@ -281,10 +284,12 @@ are written for the tests, and we publish no results on it.
 [accuracy.md](accuracy.md) says how reliable the verdict is on skills that
 were not looked at before.
 
-**No trained model.** A text classifier trained on the same samples looked
+**Why rules come first.** A text classifier trained on the same samples looked
 better at first, but it had mostly learned the writing style of the generated
 attacks and missed most real ones. It also cannot name a reason. Rules
-can be read, tested and corrected one by one.
+can be read, tested and corrected one by one. What they cannot judge is a text
+without anything that is typical for an attack; the AI model (5.4) is an
+optional addition for that.
 
 **Running them.** Skills are untrusted input, and a file can be made to keep
 a pattern busy forever. The checks therefore run in a separate thread with a
@@ -300,7 +305,122 @@ shows SkillSpector's recommendation and score unchanged.
 Export adds the points and reasons of each verdict, all folders, the coverage
 percentage and the open gaps.
 
-### 5.4 UI
+### 5.4 AI model
+
+Rules know what attacks look like, not what a text means. A skill that asks
+the agent in ordinary words to serve another goal, to weaken a setting or to
+come back later often passes them. An AI model that the user can add reads the
+texts and gives the verdict one more sign.
+
+**Why the user trains it.** The repository has the tool (`ai/`, in Python),
+not a model. That way nobody has to trust a file of unknown origin: every
+step, every source and every number can be repeated. Users can also add skills
+of their own. The tool has to run on an ordinary computer, with less than 5 GB
+of memory and without a graphics card. That rules out large language models.
+The base is [Ettin-17M](https://huggingface.co/jhu-clsp/ettin-encoder-17m)
+(MIT), a small network that already knows English and program code. We compared
+it with the version that is twice as large: at the same number of false
+alarms, both found about the same share of the harmful skills that the rules
+miss.
+
+**What it learns from** (`ai/src/skillmanager_ai/sources.py`). Only
+collections whose license allows any use (MIT, CC BY 4.0), each at a fixed
+version. MalSkillBench (5.3) is for academic research only and is not used,
+neither for training nor for measuring. SkillTrustBench may not be used
+commercially; the tool only measures with it, and nothing from it ends up in
+the model. What is stored on the disk are numbers, not texts, so that no virus
+scanner or agent trips over the harmful skills.
+
+**Interruptions.** Loading and training take an hour or two, so both can be
+stopped at any time, also by a power cut, and go on from the last saved place.
+Every collection is written to a folder of its own that gets its final name
+only when it is complete; the largest one, a single file of 3 GB, also saves
+its place about every 100 MB. The training saves its state every five minutes
+and ends up with the same weights as without a stop. Only one run at a time
+can work in a folder.
+
+**Pieces.** A skill is cut into pieces of 256 tokens. Above each one stand the
+name and description of the skill and the path of the file, because the same
+order can be the purpose of one skill and an attack in another. The app
+(`src/shared/ai/pieces.ts`) has to cut exactly like the tool
+(`pieces.py`); both test suites check it with the same file,
+`ai/tests/fixtures/pieces.json`.
+
+A skill can be longer than the 200 pieces that the model looks at, or have
+files that are larger than 1 MB or no text. Whoever hides something there
+must not get a clean result: the app and the tool say that not everything was
+read. Links are followed as long as they stay inside the skill.
+
+**Learning** (`train.py`). The network gives every token a number. The mean of
+the twelve highest ones is the strength of the piece, the strongest piece
+decides for the skill. So the model can say where it found something.
+
+- Few harmful skills are public, and many of them are generated from a few
+  templates. Known attack texts are therefore also put into harmless skills.
+  For comparison, harmless texts are put into other harmless skills; otherwise
+  the model would only learn to notice a change of subject.
+- In the second round, half of the harmless pieces are the ones that looked
+  most suspicious to the model after the first round, out of 30,000 that it
+  looks through. In harmful skills whose attack nobody has marked, the piece
+  that looks most like one is taken for it.
+- Skills that the user added and those of one well-known vendor (Microsoft)
+  come up in every round, several times each. Chosen by chance among 18,000
+  others, most of them would never be seen, and adding a skill would change
+  nothing. The vendor's skills show the model that strict instructions are
+  normal in professional skills.
+- Skills with nearly the same text or the same author stay together. They are
+  used either for learning or for measuring, never for both.
+- Which examples a network sees is partly chance, and two trainings disagree
+  about many skills. The tool therefore trains two networks from the same
+  start and takes the mean of their weights
+  ([model soups](https://arxiv.org/abs/2203.05482)). The result is one network,
+  as fast as either of them, that tells harmful and harmless skills apart
+  better than both. A third network added little.
+- Before every step the tool looks at its own memory. If it needs more than
+  4.5 GB, it computes a batch in smaller parts. Batches are filled up to a few
+  fixed lengths, because PyTorch keeps some memory for every new one.
+
+**Smaller file** (`graph.py`). The file keeps one byte per weight, a quarter
+of the size, but the network computes with full precision. Computing with
+bytes as well would be about one and a half times as fast. It changed the
+answers so much, though, that the model was of little use: a few numbers
+inside this kind of network are far larger than all others, and rounding them
+to the same steps wipes out the rest.
+
+**Threshold and measurement** (`pipeline.py`). Both use the finished network,
+because the smaller weights still change its answers a little. The threshold
+is set with 800 harmless skills that were held back, so that about 0.5 % of
+such skills are reported. That would be the four highest scores, and where
+exactly those lie is chance. The tool therefore fits a curve to the highest
+40 and reads the threshold from it. With 1 %, the model found about a quarter
+more of the skills that the rules miss, but reported more than twice as many
+harmless ones by mistake.
+
+Then the tool counts, in the independent collection, how many harmless skills
+the model reports and how many of the harmful ones that the rules miss. Only
+these show what the model adds. The app shows both numbers.
+[accuracy.md](accuracy.md#harmful-skills) has the results of one model.
+
+**File.** One file with a header (JSON), the tokenizer and the network (ONNX).
+The app checks sizes and SHA-256 sums. Reading the file runs no code from it.
+The tokenizer is compressed, and a small file could unpack to more than there
+is memory, so its size has a limit.
+
+**In the app.** The app copies the chosen file into its own folder and looks
+at every scanned skill, also at the ones that were scanned before. It computes
+with WebAssembly (`onnxruntime-web`): no Python, no separate library for every
+system, and the network only reaches the memory it was given. It does so in a
+separate thread, with up to four cores and five minutes per skill. If that
+does not work, the skill keeps its verdict without the model and says so in
+the details. The thread has a memory limit of its own, and it ends at once if
+the user cancels the scan or chooses another model. No text leaves the
+computer.
+
+**In the verdict** (5.3), a report of the model is one strong sign: 3 points,
+so *Caution*. The model is never enough for *Do not install*, because it can
+only show a place, not name a reason. Together with another strong sign, it is.
+
+### 5.5 UI
 
 - **Overview**: totals, skills per agent, verdict distribution, riskiest
   skills with their first reason, SkillSpector status and "scan all".
@@ -316,10 +436,11 @@ percentage and the open gaps.
 - **Export** the current (filtered) list with results as JSON, CSV or Markdown.
 - **Settings**: locations (on/off, found/missing), custom/project folders,
   SkillSpector (path, version, mode, provider, keys, OSV snapshot,
-  concurrency, timeout), verdict, appearance (system/light/dark), language
-  (English/Deutsch).
+  concurrency, timeout), verdict, AI model (choose or remove the file, how
+  many harmful and harmless skills it reported when it was measured),
+  appearance (system/light/dark), language (English/Deutsch).
 
-### 5.5 Security of the app itself
+### 5.6 Security of the app itself
 
 - `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`, strict
   CSP, no remote content, navigation and new windows blocked; external
@@ -338,6 +459,10 @@ percentage and the open gaps.
   filters/sorting, export, runner (fake CLI script), queue, store.
 - Every own check has harmful samples and harmless look-alikes, all written
   for the tests. The time limit is tested with a thread that hangs.
+- The tool in `ai/` has its own tests (pytest). They train tiny networks on
+  made-up stories, so they need no internet and take one to two minutes. The
+  app and the tool check the same small model and the same skills
+  (`ai/tests/fixtures`) and have to come to the same result.
 - Playwright `_electron` smoke test: app starts, lists fixture skills,
   filters, opens details, shows a scan result produced by a fake CLI.
 - CI on Ubuntu, macOS and Windows; release builds on tags.

@@ -16,6 +16,7 @@ SkillManager ist eine Desktop-App für macOS und Windows (Linux funktioniert auc
 - **Sicherheitsprüfung mit SkillSpector** für einen Skill, eine Auswahl, die gefilterte Liste oder alle, mehrere gleichzeitig. Ergebnisse werden gespeichert und markiert, wenn sich ein Skill nach der Prüfung ändert.
 - **Ein Urteil mit Gründen.** Der Risikowert von SkillSpector steigt auch bei Dingen, die nützliche Skills tun, etwa einen API-Schlüssel lesen oder einen Server aufrufen. SkillManager liest deshalb jede Textdatei eines Skills selbst und kombiniert seine Funde mit den SkillSpector-Regeln, die schädliche von harmlosen Skills unterscheiden. Der Reiter Sicherheit nennt jeden Grund mit Datei und Zeile und wie stark er zählt. Der Risikowert von SkillSpector bleibt sichtbar, und eine Einstellung zeigt nur dessen Urteil.
 - **Dateien, die niemand lesen konnte, werden getrennt gezeigt.** SkillManager liest auch große Textdateien, die SkillSpector nur teilweise liest. Was übrig bleibt, etwa kompilierte Programme, zählt nicht als Risiko, aber der Skill wird als *Teilweise geprüft* markiert und die Dateien werden aufgelistet. Du kannst eine Datei als geprüft markieren; die Markierung gilt nur, solange sich die Datei nicht ändert.
+- **Ein KI-Modell, das du selbst trainierst** (freiwillig). Es liest die Texte der Skills und findet einen Teil der schädlichen, die feste Regeln übersehen. Das Werkzeug dafür liegt in diesem Repository und kommt mit weniger als 5 GB Arbeitsspeicher und ohne Grafikkarte aus. Das Modell läuft nur auf deinem Computer.
 - **Verständliche Funde:** zu jedem Fund von SkillSpector der Schweregrad, die Stelle (Datei und Zeile), warum er wichtig ist, wie man ihn behebt, der Code und der vollständige JSON-Bericht.
 - **Formatprüfung** nach der [Agent-Skills-Spezifikation](https://agentskills.io) (Frontmatter, Name, Beschreibung).
 - **Skill-Details:** Beschreibung, Agents, Ordner, Plugin, Lizenz, erlaubte Tools, `SKILL.md` formatiert und als Rohtext, und eine Dateiansicht. Dateien werden nur angezeigt, nie ausgeführt.
@@ -94,12 +95,25 @@ Danach in SkillManager auf *Erneut prüfen* klicken.
 - **Statische Analyse** (Standard) läuft auf deinem Computer und braucht kein Konto. SkillSpector schlägt Namen und Versionen der Abhängigkeiten eines Skills bei [OSV.dev](https://osv.dev) nach; mit einem Offline-OSV-Ordner in den Einstellungen lässt sich das vermeiden.
 - **Statische + LLM-Analyse** ergänzt eine inhaltliche Prüfung durch ein Sprachmodell. Die Dateien des Skills werden an den gewählten Anbieter geschickt (NVIDIA Build, Anthropic, OpenAI, Azure OpenAI, Gemini auf Google Cloud, AWS Bedrock, MiniMax, ein lokales Ollama, ein OpenAI-kompatibler Endpunkt oder eine lokal angemeldete Claude-, Gemini- oder OpenCode-CLI). API-Schlüssel liegen im sicheren Speicher deines Betriebssystems und werden nur an den Prüfprozess übergeben.
 
+## Eigenes KI-Modell trainieren
+
+Manche schädlichen Skills enthalten nichts, was feste Regeln als Angriff erkennen. Ein kleines KI-Modell findet einen Teil davon, in unserer Messung 30 von 80. Du trainierst es selbst, auf deinem Computer:
+
+```bash
+cd ai
+uv run skillmanager-ai train
+```
+
+Der erste Befehl wechselt in den Ordner des Werkzeugs (in einer Kopie dieses Repositorys), der zweite lädt die Trainingsdaten, trainiert das Modell und misst, wie gut es ist. Danach wählst du die fertige Datei in SkillManager unter *Einstellungen* → *KI-Modell* aus.
+
+[Die Anleitung](ai/README.de.md) erklärt jeden Schritt, was das Modell kann und was nicht, und wie du ihm eigene Skills beibringst.
+
 ## Wie zuverlässig ist das Urteil?
 
 Keine automatische Prüfung findet alles, und keine hat immer recht.
 
 - **Harmlose Skills:** Wir haben 407 Skills aus den Sammlungen von Anthropic, Hugging Face, Microsoft, OpenAI, Trail of Bits und Vercel geprüft, die wir uns beim Schreiben der Regeln nicht angesehen hatten. SkillManager stufte 381 (93,6 %) als *Unbedenklich* ein, 22 als *Vorsicht* oder *Teilweise geprüft* und 4 als *Nicht installieren*. Version 0.2.0 stufte 224 (55,0 %) als *Unbedenklich* und 62 als *Nicht installieren* ein. Die meisten Fehlalarme aus dieser Messung sind inzwischen behoben.
-- **Schädliche Skills:** Einige rutschen immer durch, vor allem solche, die den Agent mit ganz gewöhnlichen Worten lenken. Sieh dir die Gründe im Reiter Sicherheit an, nutze die LLM-Analyse von SkillSpector als zweite Meinung und installiere nur Skills aus Quellen, denen du vertraust.
+- **Schädliche Skills:** Bei 694 von 774 schädlichen Skills aus der Sammlung SkillTrustBench (89,7 %) lautete das Urteil *Vorsicht* oder *Nicht installieren*, mit einem [selbst trainierten KI-Modell](ai/README.de.md) bei 724 (93,5 %). Echte Angriffe können schwerer zu erkennen sein, und einige rutschen immer durch, vor allem solche, die den Agenten mit ganz gewöhnlichen Worten lenken. Sieh dir die Gründe im Reiter Sicherheit an, nutze die LLM-Analyse von SkillSpector als zweite Meinung und installiere nur Skills aus Quellen, denen du vertraust.
 
 [Was wir gemessen haben, was nicht gefunden wird und wie du es nachmessen kannst](docs/accuracy.md) (englisch)
 
@@ -107,7 +121,7 @@ Keine automatische Prüfung findet alles, und keine hat immer recht.
 
 - SkillManager liest Skill-Ordner; die Skripte eines Skills führt es nie aus. Die eigenen Prüfungen arbeiten offline.
 - `SKILL.md` wird ohne HTML angezeigt, externe Bilder werden nicht geladen, Links öffnen sich im Browser.
-- Nichts verlässt deinen Computer außer dem, was SkillSpector bei einer Prüfung sendet (siehe oben).
+- Nichts verlässt deinen Computer außer dem, was SkillSpector bei einer Prüfung sendet (siehe oben). Auch das KI-Modell rechnet nur auf deinem Computer.
 - Skills kommen nur nach deiner Bestätigung in den Papierkorb; Plugin-Skills lassen sich so nicht entfernen (stattdessen das Plugin deinstallieren).
 - Einstellungen und Prüfergebnisse liegen im Benutzerdaten-Ordner der App, den die Einstellungen anzeigen.
 
@@ -116,6 +130,8 @@ Keine automatische Prüfung findet alles, und keine hat immer recht.
 - SkillManager ist Open Source unter der [MIT-Lizenz](LICENSE).
 - [NVIDIA SkillSpector](https://github.com/NVIDIA/SkillSpector) ist Open Source unter der Apache-2.0-Lizenz. SkillManager enthält oder verbreitet es nicht, sondern startet die Kopie, die du selbst installierst.
 - SkillManager ist ein unabhängiges Projekt und steht in keiner Verbindung zu NVIDIA, wird von NVIDIA weder unterstützt noch gesponsert. NVIDIA und SkillSpector sind Marken der NVIDIA Corporation und werden hier nur genannt, um das Werkzeug zu bezeichnen, mit dem SkillManager arbeitet. Dasselbe gilt für die Namen der oben genannten Agents.
+- Ein KI-Modell ist nicht enthalten. Das Werkzeug zum Trainieren lädt ein Grundmodell und Sammlungen von Skills, deren Lizenzen das erlauben; [seine Anleitung](ai/README.de.md#daten-und-lizenzen) nennt sie alle.
+- Die App enthält Open-Source-Bibliotheken. Ihre Lizenzen liegen im Programmordner unter `resources/licenses` (macOS: `SkillManager.app/Contents/Resources/licenses`).
 - Alle Urteile sind automatische Einschätzungen. "Unbedenklich" heißt, dass kein Anzeichen für Schaden gefunden wurde; eine Garantie ist es nicht. Installiere nur Skills aus Quellen, denen du vertraust.
 
 ## Entwicklung
