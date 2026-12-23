@@ -1,12 +1,13 @@
 import { useEffect, useState, type ReactElement } from 'react'
-import type { SecretStatus } from '@shared/api'
+import type { AiModelError, SecretStatus } from '@shared/api'
 import { AGENTS } from '@shared/agents'
+import { isOutdated } from '@shared/filters'
 import { PROVIDERS, providerById, type ProviderField } from '@shared/providers'
-import type { LanguageSetting, ScanMode, SkillLocation, ThemeSetting } from '@shared/types'
+import type { AiModel, LanguageSetting, ScanMode, SkillLocation, ThemeSetting } from '@shared/types'
 import { ExternalLink, SkillspectorSetup } from '../components/Common'
 import { IconPlus, IconRefresh } from '../components/Icons'
-import { shortPath } from '../derived'
-import { useT } from '../i18n'
+import { shortPath, useSkills } from '../derived'
+import { useLang, useT, type MessageKey, type T } from '../i18n'
 import { useStore } from '../store'
 
 const isBuiltin = (loc: SkillLocation): boolean => !loc.id.startsWith('project:') && !loc.id.startsWith('custom:')
@@ -22,6 +23,7 @@ export function Settings(): ReactElement | null {
         <h1>{t('settings.title')}</h1>
         <LocationsSection />
         <ScannerSection />
+        <AiSection />
         <AppearanceSection />
         <section className="settings-section" aria-labelledby="about-title">
           <h2 id="about-title">{t('settings.about')}</h2>
@@ -547,6 +549,77 @@ function ProviderFieldRow({ field }: { field: ProviderField }): ReactElement {
       </div>
     </div>
   )
+}
+
+const GUIDE = 'https://github.com/AaronEssig/SkillManager/blob/main/ai/'
+const MODEL_ERRORS: Record<AiModelError, MessageKey> = {
+  'not-a-model': 'settings.aiNotAModel',
+  'other-version': 'settings.aiOtherVersion',
+  damaged: 'settings.aiDamaged'
+}
+
+/** The AI model that the user trained. */
+function AiSection(): ReactElement {
+  const t = useT()
+  const lang = useLang()
+  const model = useStore((s) => s.aiModel)
+  const setAiModel = useStore((s) => s.setAiModel)
+  const unused = useStore((s) => s.settings!.skillspector.coverageGapsAsRisk)
+  const toast = useStore((s) => s.toast)
+
+  const change = async (what: 'choose' | 'remove'): Promise<void> => {
+    const error = await setAiModel(what)
+    if (error) toast('error', error in MODEL_ERRORS ? t(MODEL_ERRORS[error as AiModelError]) : t('settings.aiUnreadable', { error }))
+  }
+
+  return (
+    <section className="settings-section" aria-labelledby="ai-title">
+      <h2 id="ai-title">{t('settings.ai')}</h2>
+      <p>
+        {t('settings.aiHint')} <ExternalLink href={GUIDE + (lang === 'de' ? 'README.de.md' : 'README.md')}>{t('settings.aiGuide')}</ExternalLink>
+      </p>
+      <div className="field">
+        <span className="label">{t('settings.aiFile')}</span>
+        <div className="control">
+          <div className="row-inline">
+            <span className={`dot ${model && !unused ? 'ok' : ''}`} />
+            <span>
+              {model ? t('settings.aiModel', { date: new Date(`${model.created}T00:00`).toLocaleDateString(lang, { dateStyle: 'long' }) }) : t('settings.aiNone')}
+            </span>
+            <button type="button" className="btn small" onClick={() => void change('choose')}>
+              {t('settings.browse')}
+            </button>
+            {model && (
+              <button type="button" className="btn small ghost" onClick={() => void change('remove')}>
+                {t('common.remove')}
+              </button>
+            )}
+          </div>
+          {model && <small>{unused ? t('settings.aiUnused') : <AiProgress model={model} />}</small>}
+          {model && <small>{measured(model, lang, t)}</small>}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+/** How many skills the model has looked at. */
+function AiProgress({ model }: { model: AiModel }): ReactElement | null {
+  const t = useT()
+  const skills = useSkills()
+  const results = useStore((s) => s.results)
+  const scanned = skills.filter((s) => results[s.id]?.checks && !isOutdated(s, results[s.id]))
+  const answers = scanned.map((s) => results[s.id].ai).filter((ai) => ai?.model === model.id)
+  const checked = answers.filter((ai) => !ai?.error).length
+  if (!scanned.length) return null
+  const state = answers.length < scanned.length ? 'settings.aiRunning' : checked < scanned.length ? 'settings.aiFailed' : 'settings.aiDone'
+  return <>{t(state, { checked, count: scanned.length })}</>
+}
+
+function measured(model: AiModel, lang: string, t: T): string {
+  const { harmless, missed } = model.results
+  const percent = ([skills, reported]: [number, number]): string => (skills ? (100 * reported) / skills : 0).toLocaleString(lang, { maximumFractionDigits: 1 })
+  return t('settings.aiMeasured', { found: percent(missed), wrong: percent(harmless) })
 }
 
 function AppearanceSection(): ReactElement {

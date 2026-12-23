@@ -51,6 +51,16 @@ export function registerIpc(service: SkillManagerService, appInfo: () => AppInfo
   handle(CH.cancelScans, (_e, ids) => service.cancelScans(ids === undefined ? undefined : strArray(ids)))
   handle(CH.getQueue, () => service.getQueue())
 
+  handle(CH.getAiModel, () => service.getAiModel())
+  handle(CH.chooseAiModel, async (e) => {
+    const win = windowOf(e)
+    const opts = { properties: ['openFile' as const], filters: [{ name: 'SkillManager AI model', extensions: ['skillmodel'] }] }
+    const res = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts)
+    const file = res.canceled ? undefined : res.filePaths[0]
+    return file ? service.setAiModel(file) : { model: await service.getAiModel() }
+  })
+  handle(CH.removeAiModel, () => service.setAiModel(null))
+
   handle(CH.readSkillFile, (_e, id, rel) => {
     if (!isStr(id) || !isStr(rel)) throw new Error('Invalid arguments')
     return service.readSkillFile(id, rel)

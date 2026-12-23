@@ -26,6 +26,9 @@ const api: SkillManagerApi = {
       ipcRenderer.removeListener(CH.scanEvent, listener)
     }
   },
+  getAiModel: () => invoke(CH.getAiModel),
+  chooseAiModel: () => invoke(CH.chooseAiModel),
+  removeAiModel: () => invoke(CH.removeAiModel),
   readSkillFile: (id, rel) => invoke(CH.readSkillFile, id, rel),
   revealSkill: (id) => invoke(CH.revealSkill, id),
   openSkillFile: (id) => invoke(CH.openSkillFile, id),

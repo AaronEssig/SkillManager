@@ -2,6 +2,7 @@
 
 import type { SettingsPatch } from './settings'
 import type {
+  AiModel,
   AppInfo,
   DiscoveryResult,
   ExportFormat,
@@ -29,6 +30,16 @@ export interface SecretStatus {
 /** Why a file could not be marked as reviewed. */
 export type ReviewError = 'not-scanned' | 'file-changed' | 'invalid'
 
+/** Why a file is not used as the AI model. */
+export type AiModelError = 'not-a-model' | 'other-version' | 'damaged'
+
+export interface AiModelChange {
+  /** The model that is used now. */
+  model: AiModel | null
+  /** Why nothing changed: an AiModelError or the message of the system. */
+  error?: string
+}
+
 export interface SkillManagerApi {
   getAppInfo(): Promise<AppInfo>
   getSettings(): Promise<Settings>
@@ -54,6 +65,12 @@ export interface SkillManagerApi {
   cancelScans(skillIds?: string[]): Promise<void>
   getQueue(): Promise<QueueSnapshot>
   onScanEvent(callback: (event: ScanEvent) => void): () => void
+
+  /** The AI model in use, or null. */
+  getAiModel(): Promise<AiModel | null>
+  /** Asks for a file and uses it as the AI model. */
+  chooseAiModel(): Promise<AiModelChange>
+  removeAiModel(): Promise<AiModelChange>
 
   readSkillFile(skillId: string, relPath: string): Promise<FileContent>
   revealSkill(skillId: string): Promise<void>
@@ -88,6 +105,9 @@ export const CH = {
   cancelScans: 'scan:cancel',
   getQueue: 'scan:queue',
   scanEvent: 'scan:event',
+  getAiModel: 'ai:get',
+  chooseAiModel: 'ai:choose',
+  removeAiModel: 'ai:remove',
   readSkillFile: 'skill:readFile',
   revealSkill: 'skill:reveal',
   openSkillFile: 'skill:open',

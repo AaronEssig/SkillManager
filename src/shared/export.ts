@@ -3,7 +3,7 @@
 import { NO_REVIEWS, openGaps, type ReviewedHashes } from './coverage'
 import { isOutdated, securityStatus } from './filters'
 import type { CheckLevel, ExportFormat, ScanResult, Skill } from './types'
-import { verdictOf, type ReasonPlace } from './verdict'
+import { placeName, verdictOf, type ReasonKind, type ReasonPlace } from './verdict'
 
 export interface ExportRow {
   name: string
@@ -36,7 +36,7 @@ export interface ExportRow {
   outdated: boolean
 }
 
-const placeText = (p: ReasonPlace | undefined): string => (p?.file ? `${p.file}${p.line ? ':' + p.line : ''}` : '')
+const placeText = (p: ReasonPlace | undefined): string => (p?.file ? placeName(p.file, p.line, p.last) : '')
 
 export function toRow(skill: Skill, result: ScanResult | undefined, reviewed: ReviewedHashes = NO_REVIEWS): ExportRow {
   const ok = result?.status === 'ok'
@@ -103,6 +103,8 @@ const STATUS_LABEL: Record<string, string> = {
   'not-scanned': 'Not scanned'
 }
 
+const KIND_LABEL: Partial<Record<ReasonKind, string>> = { ai: 'looks like an attack to the AI model' }
+
 /** The words of the app. */
 const LEVEL_LABEL: Record<CheckLevel, string> = { proof: 'Clear sign', strong: 'Strong sign', weak: 'Weak sign' }
 
@@ -138,7 +140,7 @@ export function toMarkdown(
       for (const r of v.reasons) {
         for (const p of r.places) {
           const by = p.source === 'skillspector' ? ` (SkillSpector ${p.ruleId} ${p.text})` : ''
-          out.push(`- **${LEVEL_LABEL[r.level]}** ${r.kind.replace(/-/g, ' ')}${p.file ? `, \`${placeText(p)}\`` : ''}${by}`)
+          out.push(`- **${LEVEL_LABEL[r.level]}** ${KIND_LABEL[r.kind] ?? r.kind.replace(/-/g, ' ')}${p.file ? `, \`${placeText(p)}\`` : ''}${by}`)
         }
       }
       out.push('')

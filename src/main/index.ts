@@ -2,11 +2,14 @@ import os from 'node:os'
 import path from 'node:path'
 import { BrowserWindow, Menu, app, nativeTheme, safeStorage, shell } from 'electron'
 import { CH } from '@shared/api'
-import type { AppInfo } from '@shared/types'
+import type { AiCheck, AppInfo } from '@shared/types'
+import type { AiRequest } from './ai/request'
+import startAi from './ai.worker?nodeWorker'
 import { CheckRunner } from './check-runner'
 import startChecks from './checks.worker?nodeWorker'
 import { isSafeExternalUrl, registerIpc } from './ipc'
 import { SkillManagerService } from './service'
+import { ThreadRunner } from './thread'
 
 // Allow tests to isolate the app from the real user profile.
 if (process.env.SKILLMANAGER_USER_DATA) app.setPath('userData', process.env.SKILLMANAGER_USER_DATA)
@@ -15,6 +18,12 @@ const home = process.env.SKILLMANAGER_HOME || os.homedir()
 let mainWindow: BrowserWindow | null = null
 
 const checks = new CheckRunner(() => startChecks({ resourceLimits: { maxOldGenerationSizeMb: 512 } }))
+/**
+ * A long skill takes a while on a slow computer. The model needs about half a
+ * gigabyte, so it does not stay in memory. One that needs far more ends only
+ * this thread and not the app.
+ */
+const ai = new ThreadRunner<AiRequest, AiCheck>(() => startAi({ resourceLimits: { maxOldGenerationSizeMb: 1500 } }), { timeoutMs: 5 * 60_000, idleMs: 30_000 })
 
 const service = new SkillManagerService({
   userDataDir: app.getPath('userData'),
@@ -27,6 +36,7 @@ const service = new SkillManagerService({
     decrypt: (b) => safeStorage.decryptString(b)
   },
   check: (skillDir, files) => checks.run(skillDir, files),
+  ai,
   emit: (event) => {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(CH.scanEvent, event)
   }
@@ -151,7 +161,7 @@ if (!app.requestSingleInstanceLock()) {
     e.preventDefault()
     service
       .shutdown()
-      .then(() => checks.close())
+      .then(() => Promise.all([checks.close(), ai.close()]))
       .catch(() => undefined)
       .finally(() => app.quit())
   })

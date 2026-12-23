@@ -1,7 +1,7 @@
 import { useState, type ReactElement } from 'react'
 import { securityStatus } from '@shared/filters'
 import type { ScanResult, Skill } from '@shared/types'
-import type { Reason, ReasonPlace, Verdict } from '@shared/verdict'
+import { placeName, type Reason, type ReasonPlace, type Verdict } from '@shared/verdict'
 import { useT, type MessageKey } from '../i18n'
 import { useStore } from '../store'
 
@@ -75,9 +75,9 @@ function ReasonItem({ skill, reason }: { skill: Skill; reason: Reason }): ReactE
 function Place({ skill, places }: { skill: Skill; places: ReasonPlace[] }): ReactElement {
   const t = useT()
   const showFile = useStore((s) => s.showFile)
-  const { file, line } = places[0]
+  const { file, line, last } = places[0]
   const snippet = places.find((p) => p.snippet)?.snippet
-  const where = line ? `${file}:${line}` : file
+  const where = file && placeName(file, line, last)
   // The list of files has no archives' contents, and nothing from the folder of Git.
   const listed = skill.files.some((f) => f.relPath === file)
   return (

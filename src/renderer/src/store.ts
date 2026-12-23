@@ -1,8 +1,9 @@
 import { create } from 'zustand'
 import { EMPTY_FILTER, type SkillFilter, type SortDir, type SortKey } from '@shared/filters'
-import type { ReviewError } from '@shared/api'
+import type { AiModelChange, ReviewError } from '@shared/api'
 import type { SettingsPatch } from '@shared/settings'
 import type {
+  AiModel,
   AppInfo,
   DiscoveryResult,
   FileReview,
@@ -42,6 +43,7 @@ interface State {
   queue: QueueSnapshot
   skillspector: SkillspectorStatus | null
   checkingSkillspector: boolean
+  aiModel: AiModel | null
 
   page: Page
   query: string
@@ -62,6 +64,8 @@ interface State {
   startScans(ids: string[]): Promise<void>
   cancelScans(ids?: string[]): Promise<void>
   clearResults(): Promise<void>
+  /** Uses the AI model that the user chooses in a dialog, or none. Returns why it could not. */
+  setAiModel(change: 'choose' | 'remove'): Promise<string | undefined>
   /** Returns why the mark could not be set, if it could not. */
   setFileReviewed(skillId: string, file: string, reviewed: boolean): Promise<ReviewError | undefined>
   handleScanEvent(e: ScanEvent): void
@@ -96,6 +100,7 @@ export const useStore = create<State>((set, get) => ({
   queue: EMPTY_QUEUE,
   skillspector: null,
   checkingSkillspector: false,
+  aiModel: null,
 
   page: 'overview',
   query: '',
@@ -109,12 +114,13 @@ export const useStore = create<State>((set, get) => ({
   toasts: [],
 
   async init() {
-    const [appInfo, settings, results, queue, reviews] = await Promise.all([
+    const [appInfo, settings, results, queue, reviews, aiModel] = await Promise.all([
       api().getAppInfo(),
       api().getSettings(),
       api().getResults(),
       api().getQueue(),
-      api().getReviews()
+      api().getReviews(),
+      api().getAiModel()
     ])
     set({
       appInfo,
@@ -123,6 +129,7 @@ export const useStore = create<State>((set, get) => ({
       reviews,
       reviewed: new Set(Object.keys(reviews)),
       queue,
+      aiModel,
       lang: resolveLang(settings.language, appInfo.locale),
       ready: true
     })
@@ -176,6 +183,12 @@ export const useStore = create<State>((set, get) => ({
   async clearResults() {
     await api().clearResults()
     set({ results: {} })
+  },
+
+  async setAiModel(change) {
+    const { model, error }: AiModelChange = await (change === 'choose' ? api().chooseAiModel() : api().removeAiModel())
+    set({ aiModel: model })
+    return error
   },
 
   async setFileReviewed(skillId, file, reviewed) {

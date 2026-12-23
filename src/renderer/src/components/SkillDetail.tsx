@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactElement } from 'react'
 import type { FileContent } from '@shared/api'
 import { CONCEALMENT_SIGNALS, isReviewed, isRiskyGap, openGaps } from '@shared/coverage'
 import { isOutdated } from '@shared/filters'
-import type { CoverageGap, Finding, GapReason, OwnChecks, Recommendation, ScanResult, SecurityStatus, Skill } from '@shared/types'
+import type { AiCheck, CoverageGap, Finding, GapReason, OwnChecks, Recommendation, ScanResult, SecurityStatus, Skill } from '@shared/types'
 import { verdictOf, weightOf } from '@shared/verdict'
 import { formatBytes, formatDate, shortPath, useJobState, useSkills } from '../derived'
 import { useLang, useT, type MessageKey } from '../i18n'
@@ -370,6 +370,13 @@ function FilesTab({ skill }: { skill: Skill }): ReactElement {
 
 const RECOMMENDED: Record<Recommendation, SecurityStatus> = { SAFE: 'safe', CAUTION: 'caution', DO_NOT_INSTALL: 'danger' }
 
+/** What the AI model said, or why it did not. */
+function aiText(ai: AiCheck, t: T): string {
+  if (ai.error) return ai.error === 'timeout' ? t('sec.aiTimeout') : t('sec.aiFailed', { error: ai.error })
+  if (ai.reported) return t('sec.aiReported')
+  return t(ai.partial ? 'sec.aiPartial' : 'sec.aiNothing')
+}
+
 function checksProblem(error: string, t: T): string {
   if (error === 'timeout') return t('sec.checksTimeout')
   if (error === 'limit') return t('sec.checksLimit')
@@ -412,6 +419,7 @@ function SecurityTab({ skill, result }: { skill: Skill; result: ScanResult | und
         <div className="sec-meta">
           {t('sec.scannedAt', { when: formatDate(result.scannedAt, lang), version: result.skillspectorVersion ?? '?', mode })}
           {verdict && result.checks && <div>{t('sec.checksRead', { count: result.checks.files })}</div>}
+          {verdict && result.ai && !result.ai.error && <div>{aiText(result.ai, t)}</div>}
           {verdict && result.recommendation && (
             <div>
               {t('sec.skillspector', { score: result.score ?? '–', verdict: t(`status.${RECOMMENDED[result.recommendation]}`) })}
@@ -435,6 +443,12 @@ function SecurityTab({ skill, result }: { skill: Skill; result: ScanResult | und
         <div className="notice">
           <IconAlert />
           <span>{checksProblem(result.checks.error, t)}</span>
+        </div>
+      )}
+      {verdict && result.ai?.error && (
+        <div className="notice">
+          <IconAlert />
+          <span>{aiText(result.ai, t)}</span>
         </div>
       )}
       {result.status === 'ok' &&

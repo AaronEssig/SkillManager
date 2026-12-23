@@ -282,6 +282,13 @@ describe('export', () => {
     expect(json.skills[1].verdict).toBeNull()
   })
 
+  it('names the passage that the AI model reports', () => {
+    const ai = { model: 'm', score: 4, reported: true, file: 'SKILL.md', first: 12, last: 14, snippet: 'text' }
+    const r = { alpha: checked('alpha', [], { ai }) }
+    expect(toRow(skills[0], r.alpha)).toMatchObject({ status: 'caution', points: 3, reasons: 'ai strong (SKILL.md:12–14)' })
+    expect(exportContent('markdown', [skills[0]], r, '2026-01-01')).toContain('- **Strong sign** looks like an attack to the AI model, `SKILL.md:12–14`')
+  })
+
   it('leaves files out that the own checks have read', () => {
     const gap: CoverageGap = { file: 'big.md', outcome: 'partial', reasons: [], lines: [], mentions: [], weight: 'low', signals: [], checked: true }
     const r = { alpha: checked('alpha', [], { gaps: [gap] }) }

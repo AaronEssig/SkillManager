@@ -4,7 +4,7 @@ import { normalizeSettings } from '@shared/settings'
 import type { FileReview, ScanResult, Settings } from '@shared/types'
 
 /** Writes a file atomically (temp file + rename) with private permissions. */
-export async function writeFileAtomic(file: string, data: string): Promise<void> {
+export async function writeFileAtomic(file: string, data: string | Uint8Array): Promise<void> {
   await fs.mkdir(path.dirname(file), { recursive: true })
   const tmp = `${file}.${process.pid}.${Date.now()}.tmp`
   await fs.writeFile(tmp, data, { encoding: 'utf8', mode: 0o600 })

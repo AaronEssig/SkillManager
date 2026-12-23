@@ -11,6 +11,15 @@ files:
   - package.json
   - LICENSE
   - '!**/*.map'
+  - '!out/**/licenses.md'
+# The licenses of all libraries in the app, as files that can be read without it.
+extraResources:
+  - from: out/main/licenses.md
+    to: licenses/program.md
+  - from: out/renderer/licenses.md
+    to: licenses/interface.md
+  - from: licenses
+    to: licenses
 asar: true
 artifactName: ${productName}-${version}-${os}-${arch}.${ext}
 

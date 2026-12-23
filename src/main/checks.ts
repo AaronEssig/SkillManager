@@ -9,7 +9,7 @@ import { isAsset, openedArchives, reportGaps, type ReportGap } from '@shared/cov
 import type { CheckHit, CoverageGap, OwnChecks, SkillFile } from '@shared/types'
 import { assessGaps, resolveInside } from './coverage'
 import { isOwnPythonCache } from './python-cache'
-import { textsOf } from './text'
+import { startOf, textsOf } from './text'
 
 export interface CheckLimits {
   /** Larger files are not read. */
@@ -52,7 +52,7 @@ async function readText(
     const abs = await resolveInside(skillDir, file)
     const stat = abs ? await fs.stat(abs) : undefined
     if (!abs || !stat?.isFile()) return 'unreadable'
-    const start = await startOf(abs)
+    const start = await startOf(abs, START_BYTES)
     if (PROGRAMS.includes(start.toString('hex', 0, 4)) || start.toString('latin1', 0, 2) === 'MZ') return 'compiled_program'
     if (!textsOf(start, file).length) return 'binary_content'
     if (stat.size > maxBytes) return 'too_large'
@@ -114,14 +114,4 @@ export async function gapsAfterChecks(skillDir: string, raw: unknown, outcome: C
     }
   }
   return out.sort((a, b) => a.file.localeCompare(b.file))
-}
-
-async function startOf(file: string): Promise<Buffer> {
-  const fh = await fs.open(file, 'r')
-  try {
-    const buf = Buffer.alloc(START_BYTES)
-    return buf.subarray(0, (await fh.read(buf, 0, START_BYTES, 0)).bytesRead)
-  } finally {
-    await fh.close()
-  }
 }

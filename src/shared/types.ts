@@ -177,6 +177,35 @@ export interface ScanResult {
   gaps?: CoverageGap[]
   /** SkillManager's own checks. Missing in older results. */
   checks?: OwnChecks
+  /** What the AI model says, if there is one. */
+  ai?: AiCheck
+}
+
+/** The AI model that the user trained with the tool in ai/. */
+export interface AiModel {
+  id: string
+  /** The day it was made, e.g. "2026-12-22". */
+  created: string
+  /** What the tool measured with an independent collection. `missed`: harmful skills that the fixed rules miss. */
+  results: Record<'harmless' | 'missed', [skills: number, reported: number]>
+}
+
+/** What the AI model says about a skill. */
+export interface AiCheck {
+  /** Id of the model. The result of another model counts no longer. */
+  model: string
+  /** How much the most suspicious part looks like an attack. Missing if there is no result. */
+  score?: number
+  reported: boolean
+  /** The passage that looks most like an attack, if the skill is reported. */
+  file?: string
+  first?: number
+  last?: number
+  snippet?: string
+  /** It did not read everything: the skill is very long, or has files that are too large or no text. */
+  partial?: boolean
+  /** Why there is no result: "timeout" or a message. */
+  error?: string
 }
 
 /** SkillManager's own checks, see src/shared/checks. */

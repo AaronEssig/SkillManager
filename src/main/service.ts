@@ -1,10 +1,11 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import type { FileContent, ReviewError, SecretStatus } from '@shared/api'
+import type { AiModelChange, FileContent, ReviewError, SecretStatus } from '@shared/api'
 import { CHECKS_VERSION } from '@shared/checks'
 import { COVERAGE_BASELINE_YAML, isComplete, reportGaps } from '@shared/coverage'
 import { applySettingsPatch, type SettingsPatch } from '@shared/settings'
 import type {
+  AiModel,
   DiscoveryResult,
   FileReview,
   QueueSnapshot,
@@ -14,6 +15,8 @@ import type {
   Skill,
   SkillspectorStatus
 } from '@shared/types'
+import { AiModelStore } from './ai/model-store'
+import type { Ai } from './ai/request'
 import { gapsAfterChecks, type CheckOutcome } from './checks'
 import { assessGaps, identify } from './coverage'
 import { discoverSkills } from './discovery'
@@ -34,6 +37,7 @@ export interface ServiceDeps {
   cipher: Cipher
   /** Runs the own checks on the given files of a skill. */
   check: (skillDir: string, files: string[]) => Promise<CheckOutcome>
+  ai: Ai
   emit: (event: ScanEvent) => void
 }
 
@@ -45,6 +49,7 @@ export class SkillManagerService {
   readonly results: ResultsStore
   readonly secrets: SecretStore
   readonly reviews: ReviewsStore
+  private readonly aiModel: AiModelStore
   private skills = new Map<string, Skill>()
   private lastDiscovery: DiscoveryResult | undefined
   private skillspector: SkillspectorStatus | null = null
@@ -56,6 +61,7 @@ export class SkillManagerService {
     this.results = new ResultsStore(deps.userDataDir)
     this.secrets = new SecretStore(path.join(deps.userDataDir, 'secrets.json'), deps.cipher)
     this.reviews = new ReviewsStore(path.join(deps.userDataDir, 'reviews.json'))
+    this.aiModel = new AiModelStore(path.join(deps.userDataDir, 'ai', 'skills.skillmodel'))
     this.queue = new ScanQueue(
       (id, signal) => this.runScanJob(id, signal),
       () => this.concurrency,
@@ -186,10 +192,13 @@ export class SkillManagerService {
     if (result.status === 'ok') {
       result = settings.skillspector.coverageGapsAsRisk
         ? { ...result, gaps: await assessGaps(skill.realPath, reportGaps(out.raw), skill.files) }
-        : await this.withChecks(skill, result, out.raw)
+        : await this.withAi(skill, await this.withChecks(skill, result, out.raw), signal)
     }
+    if (signal.aborted) return 'cancelled'
     await this.results.put(result, out.raw)
     this.deps.emit({ type: 'result', result })
+    // Another model was chosen while the old one was asked.
+    if (result.checks && (await this.isAiOutdated(result))) void this.recheckResults()
     return result.status === 'ok' ? 'done' : 'failed'
   }
 
@@ -206,8 +215,9 @@ export class SkillManagerService {
 
   /**
    * Runs the own checks on stored results that have none, or that were made
-   * with older rules, for example after an update of the app. This needs no
-   * new SkillSpector scan.
+   * with older rules, for example after an update of the app. Then asks the AI
+   * model about all results that it did not see yet. This needs no new
+   * SkillSpector scan.
    */
   recheckResults(): Promise<void> {
     this.rechecking = this.rechecking.then(() => this.recheckAll()).catch(() => undefined)
@@ -216,18 +226,77 @@ export class SkillManagerService {
 
   private async recheckAll(): Promise<void> {
     if ((await this.getSettings()).skillspector.coverageGapsAsRisk) return
+    await this.renewResults(async (skill, old) => {
+      if (old.checks?.version === CHECKS_VERSION) return undefined
+      const raw = await this.results.getRaw(skill.id)
+      // Only the report says which files SkillSpector did not read.
+      return raw === null ? undefined : this.withChecks(skill, old, raw)
+    })
+    // What another model said about a skill that changed since. Nobody asks about it again before the next scan.
+    for (const old of Object.values(await this.results.load())) {
+      if (!old.ai || this.skills.get(old.skillId)?.fingerprint === old.fingerprint || !(await this.isAiOutdated(old))) continue
+      const { ai: _, ...result } = old
+      await this.replaceResult(old, result)
+    }
+    await this.renewResults(async (skill, old) => (old.checks && (await this.isAiOutdated(old)) ? this.withAi(skill, old) : undefined))
+  }
+
+  /** Replaces the results of the skills as they are now with what `renew` makes of them. */
+  private async renewResults(renew: (skill: Skill, old: ScanResult) => Promise<ScanResult | undefined>): Promise<void> {
     for (const skill of this.skills.values()) {
       if (this.closing) return
       const old = (await this.results.load())[skill.id]
-      if (old?.status !== 'ok' || old.fingerprint !== skill.fingerprint || old.checks?.version === CHECKS_VERSION) continue
-      const raw = await this.results.getRaw(skill.id)
-      // Only the report says which files SkillSpector did not read.
-      if (raw === null) continue
-      const result = await this.withChecks(skill, old, raw)
-      // A scan that finished in the meantime is newer.
-      if ((await this.results.load())[skill.id] !== old) continue
-      await this.results.put(result)
-      this.deps.emit({ type: 'result', result })
+      if (old?.status !== 'ok' || old.fingerprint !== skill.fingerprint) continue
+      const result = await renew(skill, old)
+      if (result) await this.replaceResult(old, result)
+    }
+  }
+
+  /** Stores a changed result, unless a scan that finished in the meantime is newer. */
+  private async replaceResult(old: ScanResult, result: ScanResult): Promise<void> {
+    if ((await this.results.load())[old.skillId] !== old) return
+    await this.results.put(result)
+    this.deps.emit({ type: 'result', result })
+  }
+
+  // --- AI model -----------------------------------------------------------
+
+  async getAiModel(): Promise<AiModel | null> {
+    return (await this.aiModel.load()) ?? null
+  }
+
+  /** True if the answer is missing or comes from another model than the one in use. */
+  private async isAiOutdated({ ai }: ScanResult): Promise<boolean> {
+    const model = await this.aiModel.load()
+    return model !== undefined && ai?.model !== model?.id
+  }
+
+  /** Uses the model in this file from now on, or none. */
+  async setAiModel(file: string | null): Promise<AiModelChange> {
+    try {
+      await (file === null ? this.aiModel.remove() : this.aiModel.choose(file))
+    } catch (err) {
+      // The message of a ModelError is its code.
+      return { model: await this.getAiModel(), error: err instanceof Error ? err.message : String(err) }
+    }
+    await this.deps.ai.close()
+    void this.recheckResults()
+    return { model: await this.getAiModel() }
+  }
+
+  /** Adds what the AI model says, or removes the answer of a model that is no longer used. */
+  private async withAi(skill: Skill, { ai: _, ...result }: ScanResult, signal?: AbortSignal): Promise<ScanResult> {
+    const model = await this.aiModel.load()
+    if (!model) return result
+    const request = { model: this.aiModel.file, skillDir: skill.realPath, files: skill.files.map((f) => f.relPath) }
+    try {
+      const ai = await this.deps.ai.run(request, signal)
+      return { ...result, ai: skill.filesTruncated ? { ...ai, partial: true } : ai }
+    } catch (err) {
+      const error = err instanceof Error ? err.message : String(err)
+      // Nothing went wrong, so the next recheck asks again.
+      if (error === 'closed' || error === 'cancelled') return result
+      return { ...result, ai: { model: model.id, reported: false, error } }
     }
   }
 

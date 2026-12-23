@@ -70,6 +70,7 @@ async function setup(extra: Record<string, string> = {}, deps: Partial<ServiceDe
     env: { PATH: '' },
     cipher: fakeCipher,
     check: checkSkill,
+    ai: { run: () => Promise.reject(new Error('no model')), close: () => Promise.resolve() },
     emit: (e) => events.push(e),
     ...deps
   })
@@ -118,6 +119,30 @@ const GAPPY = {
 }
 
 describe('SkillManagerService', () => {
+  it('stops at once when a scan is cancelled while the AI model works', async () => {
+    let asked = (): void => undefined
+    const working = new Promise<void>((resolve) => (asked = resolve))
+    const ai: ServiceDeps['ai'] = {
+      run: (_, signal) =>
+        new Promise((_resolve, reject) => {
+          signal?.addEventListener('abort', () => reject(new Error('cancelled')))
+          asked()
+        }),
+      close: () => Promise.resolve()
+    }
+    const { service, events } = await setup({}, { ai })
+    await service.setAiModel(path.join(import.meta.dirname, '../ai/tests/fixtures/toy.skillmodel'))
+    const { skills } = await service.discover()
+    await service.checkSkillspector()
+    await service.startScans([skills[0].id])
+    await working
+    service.cancelScans()
+    for (let i = 0; i < 40 && service.getQueue().running; i++) await new Promise((r) => setTimeout(r, 50))
+    expect(service.getQueue()).toMatchObject({ running: 0, cancelled: 1 })
+    expect(events.filter((e) => e.type === 'result')).toEqual([])
+    expect(await service.getResults()).toEqual({})
+  })
+
   it('discovers skills in the built-in locations of the home folder', async () => {
     const { service } = await setup()
     const res = await service.discover()

@@ -10,7 +10,7 @@
 
 import { surfaceOf } from './checks/units'
 import { toolFolder, UNLISTED_DIRS } from './folders'
-import type { CheckHit, CheckId, CheckLevel, Finding, ScanResult, Severity } from './types'
+import type { AiCheck, CheckHit, CheckId, CheckLevel, Finding, ScanResult, Severity } from './types'
 
 /** Kinds of signs that only SkillSpector reports. */
 export type SkillspectorKind =
@@ -21,12 +21,15 @@ export type SkillspectorKind =
   | 'hidden-purpose'
   | 'other'
 
-export type ReasonKind = CheckId | SkillspectorKind
+/** "ai": a passage that the AI model takes for an attack. */
+export type ReasonKind = CheckId | SkillspectorKind | 'ai'
 
 export interface ReasonPlace {
-  source: 'own' | 'skillspector'
+  source: 'own' | 'skillspector' | 'ai'
   file?: string
   line?: number
+  /** The last line of a longer passage. */
+  last?: number
   snippet?: string
   ruleId?: string
   /** What SkillSpector calls the finding. */
@@ -227,8 +230,11 @@ export function weightOf(f: Finding, unread = NONE): { kind: ReasonKind; level: 
 /**
  * Weak signs do not count if the skill is about security: it names attacks as
  * its subject. They stay in the list with 0 points.
+ *
+ * What the AI model reports is a strong sign. It can be wrong and cannot say
+ * why, so it never makes a skill dangerous without another sign.
  */
-export function judge(hits: readonly CheckHit[], findings: readonly Finding[], aboutSecurity = false, unread = NONE): Verdict {
+export function judge(hits: readonly CheckHit[], findings: readonly Finding[], aboutSecurity = false, unread = NONE, ai?: AiCheck): Verdict {
   const groups = new Map<ReasonKind, { level: CheckLevel; place: ReasonPlace }[]>()
   const add = (kind: ReasonKind, level: CheckLevel, place: ReasonPlace): void => {
     const group = groups.get(kind)
@@ -240,6 +246,7 @@ export function judge(hits: readonly CheckHit[], findings: readonly Finding[], a
     const w = weightOf(f, unread)
     if (w) add(w.kind, w.level, { source: 'skillspector', file: f.file, line: f.line, ruleId: f.ruleId, text: f.pattern })
   }
+  if (ai?.reported) add('ai', 'strong', { source: 'ai', file: ai.file, line: ai.first, last: ai.last, snippet: ai.snippet })
 
   const reasons = [...groups].map(([kind, group]): Reason => {
     group.sort((a, b) => RANK[b.level] - RANK[a.level])
@@ -253,6 +260,11 @@ export function judge(hits: readonly CheckHit[], findings: readonly Finding[], a
   return { status: heavy >= DANGER_POINTS ? 'danger' : points >= CAUTION_POINTS ? 'caution' : 'safe', points, reasons }
 }
 
+/** "SKILL.md:12", or "SKILL.md:12–14" for a longer passage. */
+export function placeName(file: string, line?: number, last = line): string {
+  return line ? `${file}:${line}${last !== line ? `–${last}` : ''}` : file
+}
+
 const verdicts = new WeakMap<ScanResult, Verdict>()
 
 /**
@@ -264,7 +276,7 @@ export function verdictOf(result: ScanResult | undefined): Verdict | undefined {
   let verdict = verdicts.get(result)
   if (!verdict) {
     const unread = new Set(result.gaps?.filter((g) => !g.checked).map((g) => g.file))
-    verdict = judge(result.checks.hits, result.findings, result.checks.aboutSecurity, unread)
+    verdict = judge(result.checks.hits, result.findings, result.checks.aboutSecurity, unread, result.ai)
     verdicts.set(result, verdict)
   }
   return verdict

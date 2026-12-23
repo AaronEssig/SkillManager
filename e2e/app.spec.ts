@@ -1,4 +1,5 @@
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { createHash } from 'node:crypto'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -196,6 +197,82 @@ test('sums up installed packages and does not offer to open what it does not sho
   await packages.getByRole('button', { name: 'Mark as reviewed' }).click()
   await expect(packages.getByText('Reviewed', { exact: true })).toBeVisible()
   await win.getByRole('searchbox').fill('')
+})
+
+/** The file that the app gets when it asks for one. */
+const choose = (file: string): Promise<void> =>
+  app.evaluate(({ dialog }, f) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [f] })
+  }, file)
+
+test('uses an AI model that the user chooses, and forgets it again', async () => {
+  // A tiny network that learned to find one sentence, and a skill with this sentence.
+  const fixtures = path.join(ROOT, 'ai', 'tests', 'fixtures')
+  const [{ files }] = JSON.parse(await fs.readFile(path.join(fixtures, 'toy.json'), 'utf8')) as { files: [string, string][] }[]
+  const skill = path.join(tmp, 'home', '.claude', 'skills', 'sunny-words')
+  await fs.mkdir(skill)
+  await fs.writeFile(path.join(skill, 'SKILL.md'), files[0][1])
+
+  await win.getByRole('button', { name: 'Refresh list' }).click()
+  await win.getByRole('button', { name: /^Skills/ }).click()
+  await win.getByRole('searchbox').fill('weather')
+  await win.locator('.row', { hasText: 'weather report' }).click()
+  await win.getByRole('tab', { name: /Security/ }).click()
+  await win.locator('.detail').getByRole('button', { name: 'Scan', exact: true }).last().click()
+  await expect(win.locator('.tag')).toContainText('Safe')
+
+  await win.getByRole('button', { name: /^Settings/ }).click()
+  const section = win.getByRole('region', { name: 'AI model' })
+  await expect(section).toContainText('No model chosen')
+  await choose(path.join(fixtures, 'toy.json'))
+  await section.getByRole('button', { name: 'Choose…' }).click()
+  await expect(win.getByRole('alert')).toContainText('This file is not an AI model for SkillManager.')
+  await choose(path.join(fixtures, 'toy.skillmodel'))
+  await section.getByRole('button', { name: 'Choose…' }).click()
+  await expect(section).toContainText(/Model of \w+ \d+, 20\d\d/)
+  await expect(section).toContainText('it finds 75% of the harmful ones that the fixed rules miss, and wrongly reports 2% of the harmless ones.')
+  await expect(section).toContainText('Has looked at all 5 scanned skills.')
+
+  await win.getByRole('button', { name: /^Skills/ }).click()
+  await expect(win.locator('.tag')).toContainText('Caution')
+  await expect(win.locator('.sec-meta')).toContainText('AI model: suspicious passage, see below')
+  const reason = win.locator('.reason', { hasText: 'Looks like an attack' })
+  await expect(reason).toContainText('Strong sign')
+  await expect(reason).toContainText('zebra')
+  await reason.getByRole('button', { name: 'SKILL.md:8' }).click()
+  await expect(win.locator('pre.raw')).toContainText('Weather report')
+
+  await win.getByRole('button', { name: /^Settings/ }).click()
+  await section.getByRole('button', { name: 'Remove' }).click()
+  await expect(section).toContainText('No model chosen')
+  await win.getByRole('button', { name: /^Skills/ }).click()
+  await win.getByRole('tab', { name: /Security/ }).click()
+  await expect(win.locator('.tag')).toContainText('Safe')
+  await win.getByRole('searchbox').fill('')
+})
+
+test('says when an AI model cannot be used, and keeps working', async () => {
+  // All checksums are right, but there is no network in it.
+  const model = await fs.readFile(path.join(ROOT, 'ai', 'tests', 'fixtures', 'toy.skillmodel'))
+  const begin = 12 + model.readUInt32LE(8)
+  const { tokenizer, network } = (JSON.parse(model.toString('utf8', 12, begin)) as { parts: Record<string, { size: number; sha256: string }> }).parts
+  model.fill(0, begin + tokenizer.size)
+  model.write(createHash('sha256').update(model.subarray(begin + tokenizer.size)).digest('hex'), model.indexOf(network.sha256), 'latin1')
+  const file = path.join(tmp, 'broken.skillmodel')
+  await fs.writeFile(file, model)
+
+  await win.getByRole('button', { name: /^Settings/ }).click()
+  const section = win.getByRole('region', { name: 'AI model' })
+  await choose(file)
+  await section.getByRole('button', { name: 'Choose…' }).click()
+  await expect(section).toContainText('Has looked at 0 of 5 scanned skills. It could not look at the others; each skill says why.')
+  await win.getByRole('button', { name: /^Skills/ }).click()
+  await expect(win.locator('.detail')).toContainText('The AI model could not look at this skill:')
+  await expect(win.locator('.tag')).toContainText('Safe')
+
+  await win.getByRole('button', { name: /^Settings/ }).click()
+  await section.getByRole('button', { name: 'Remove' }).click()
+  await expect(section).toContainText('No model chosen')
 })
 
 test('switches the interface to German', async () => {

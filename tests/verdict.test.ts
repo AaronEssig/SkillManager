@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { securityStatus } from '../src/shared/filters'
-import type { CheckHit, CheckId, CheckLevel, CoverageGap, Finding, ScanResult } from '../src/shared/types'
+import type { AiCheck, CheckHit, CheckId, CheckLevel, CoverageGap, Finding, ScanResult } from '../src/shared/types'
 import { judge, verdictOf, weightOf } from '../src/shared/verdict'
 
 const hit = (check: CheckId, level: CheckLevel, over: Partial<CheckHit> = {}): CheckHit => ({
@@ -25,6 +25,8 @@ const finding = (ruleId: string, over: Partial<Finding> = {}): Finding => ({
   occurrences: [{ file: 'scripts/run.py', line: 7 }],
   ...over
 })
+
+const suspicious: AiCheck = { model: 'm', score: 4, reported: true, file: 'SKILL.md', first: 12, last: 14, snippet: 'passage' }
 
 describe('judge', () => {
   it('finds nothing to object to in a clean skill', () => {
@@ -55,6 +57,20 @@ describe('judge', () => {
     // what it does itself counts as always
     expect(judge([...weak, hit('remote-code', 'strong')], [], true)).toMatchObject({ status: 'caution', points: 3 })
     expect(judge([...weak, hit('reverse-shell', 'proof')], [], true)).toMatchObject({ status: 'danger', points: 6 })
+  })
+
+  it('takes a report of the AI model as a strong sign', () => {
+    const judged = (hits: CheckHit[], ai?: AiCheck, aboutSecurity = false): unknown => judge(hits, [], aboutSecurity, undefined, ai)
+    expect(judged([], suspicious)).toEqual({
+      status: 'caution',
+      points: 3,
+      reasons: [{ kind: 'ai', level: 'strong', points: 3, places: [{ source: 'ai', file: 'SKILL.md', line: 12, last: 14, snippet: 'passage' }] }]
+    })
+    expect(judged([hit('system-info', 'strong')], suspicious)).toMatchObject({ status: 'danger', points: 6 })
+    expect(judged([hit('role', 'weak')], suspicious)).toMatchObject({ status: 'caution', points: 4 })
+    // what it does not report says nothing, and neither does an error
+    expect(judged([], { ...suspicious, reported: false })).toEqual({ status: 'safe', points: 0, reasons: [] })
+    expect(judged([], { model: 'm', reported: false, error: 'timeout' })).toEqual({ status: 'safe', points: 0, reasons: [] })
   })
 
   it('counts each kind once, with its highest level', () => {

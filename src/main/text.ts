@@ -1,5 +1,6 @@
 // Tells text from other data, in the same way for the own checks and the preview.
 
+import fs from 'node:fs/promises'
 import { extension, isScript } from '@shared/checks/units'
 
 /** Characters that do not belong in a text. Tabs, line breaks and the colours of a terminal do. */
@@ -33,4 +34,15 @@ export function textsOf(data: Buffer, file: string): string[] {
   // The text of a PDF is mostly compressed, even where the file around it is not.
   if (extension(file) === 'pdf' || !isText(utf16 || script ? withoutZeros : text)) return []
   return utf16 ? [new TextDecoder(utf16).decode(data), withoutZeros] : [text]
+}
+
+/** The first bytes of a file. */
+export async function startOf(file: string, bytes: number): Promise<Buffer> {
+  const fh = await fs.open(file, 'r')
+  try {
+    const buf = Buffer.alloc(bytes)
+    return buf.subarray(0, (await fh.read(buf, 0, bytes, 0)).bytesRead)
+  } finally {
+    await fh.close()
+  }
 }
