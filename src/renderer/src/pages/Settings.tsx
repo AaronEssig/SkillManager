@@ -596,7 +596,7 @@ function AiSection(): ReactElement {
             )}
           </div>
           {model && <small>{unused ? t('settings.aiUnused') : <AiProgress model={model} />}</small>}
-          {model && <small>{measured(model, lang, t)}</small>}
+          {model && <small>{measured(model, t)}</small>}
         </div>
       </div>
     </section>
@@ -616,10 +616,11 @@ function AiProgress({ model }: { model: AiModel }): ReactElement | null {
   return <>{t(state, { checked, count: scanned.length })}</>
 }
 
-function measured(model: AiModel, lang: string, t: T): string {
-  const { harmless, missed } = model.results
-  const percent = ([skills, reported]: [number, number]): string => (skills ? (100 * reported) / skills : 0).toLocaleString(lang, { maximumFractionDigits: 1 })
-  return t('settings.aiMeasured', { found: percent(missed), wrong: percent(harmless) })
+/** The numbers of skills and no shares: "100%" would promise more than a few dozen skills can prove. */
+function measured({ results }: AiModel, t: T): string {
+  const [missed, found] = results.missed
+  const [harmless, wrong] = results.harmless
+  return t('settings.aiMeasured', { missed, found, harmless, wrong })
 }
 
 function AppearanceSection(): ReactElement {

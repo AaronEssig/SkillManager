@@ -230,7 +230,7 @@ test('uses an AI model that the user chooses, and forgets it again', async () =>
   await choose(path.join(fixtures, 'toy.skillmodel'))
   await section.getByRole('button', { name: 'Choose…' }).click()
   await expect(section).toContainText(/Model of \w+ \d+, 20\d\d/)
-  await expect(section).toContainText('it finds 75% of the harmful ones that the fixed rules miss, and wrongly reports 2% of the harmless ones.')
+  await expect(section).toContainText('of 80 harmful ones that the fixed rules miss, it finds 60, and of 400 harmless ones, it wrongly reports 8.')
   await expect(section).toContainText('Has looked at all 5 scanned skills.')
 
   await win.getByRole('button', { name: /^Skills/ }).click()

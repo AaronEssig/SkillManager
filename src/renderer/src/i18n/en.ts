@@ -411,7 +411,7 @@ export const en = {
   'settings.aiFile': 'Model file',
   'settings.aiNone': 'No model chosen',
   'settings.aiModel': 'Model of {date}',
-  'settings.aiMeasured': 'Measured with skills it did not learn from: it finds {found}% of the harmful ones that the fixed rules miss, and wrongly reports {wrong}% of the harmless ones. It misses more of the attacks that look quite different from its examples.',
+  'settings.aiMeasured': 'Measured with skills it did not learn from: of {missed} harmful ones that the fixed rules miss, it finds {found}, and of {harmless} harmless ones, it wrongly reports {wrong}. It misses more of the attacks that look quite different from its examples.',
   'settings.aiRunning': 'Has looked at {checked} of {count} scanned skills so far.',
   'settings.aiDone': 'Has looked at all {count} scanned skills.',
   'settings.aiDone_one': 'Has looked at the one scanned skill.',

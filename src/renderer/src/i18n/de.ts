@@ -413,7 +413,7 @@ export const de: Messages = {
   'settings.aiFile': 'Modelldatei',
   'settings.aiNone': 'Kein Modell gewählt',
   'settings.aiModel': 'Modell vom {date}',
-  'settings.aiMeasured': 'Gemessen mit Skills, aus denen es nicht gelernt hat: Es findet {found} % der schädlichen, die die festen Regeln übersehen, und meldet {wrong} % der harmlosen zu Unrecht. Angriffe, die ganz anders aussehen als seine Beispiele, übersieht es öfter.',
+  'settings.aiMeasured': 'Gemessen mit Skills, aus denen es nicht gelernt hat: Von {missed} schädlichen, die die festen Regeln übersehen, findet es {found}, und von {harmless} harmlosen meldet es {wrong} zu Unrecht. Angriffe, die ganz anders aussehen als seine Beispiele, übersieht es öfter.',
   'settings.aiRunning': 'Hat bisher {checked} von {count} geprüften Skills angesehen.',
   'settings.aiDone': 'Hat alle {count} geprüften Skills angesehen.',
   'settings.aiDone_one': 'Hat den einen geprüften Skill angesehen.',
