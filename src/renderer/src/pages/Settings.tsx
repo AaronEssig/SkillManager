@@ -44,7 +44,8 @@ export function Settings(): ReactElement | null {
 function LocationsSection(): ReactElement {
   const t = useT()
   const settings = useStore((s) => s.settings)!
-  const locations = useStore((s) => s.discovery?.locations ?? [])
+  // A new empty list inside of the selector would render this page again and again.
+  const locations = useStore((s) => s.discovery?.locations) ?? []
   const home = useStore((s) => s.appInfo?.homeDir)
   const update = useStore((s) => s.updateSettings)
 

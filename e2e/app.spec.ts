@@ -204,3 +204,14 @@ test('switches the interface to German', async () => {
   await win.selectOption('#lang', 'de')
   await expect(win.getByRole('heading', { name: 'Einstellungen', exact: true })).toBeVisible()
 })
+
+test('shows the settings while it still looks for skills', async () => {
+  // Stands for a slow disk: the list of skills never arrives. The app stays like that, so this test is the last one.
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('skills:discover')
+    ipcMain.handle('skills:discover', () => new Promise(() => undefined))
+  })
+  await win.reload()
+  await win.getByRole('button', { name: /^Einstellungen/ }).click()
+  await expect(win.getByRole('heading', { name: 'Einstellungen', exact: true })).toBeVisible()
+})
