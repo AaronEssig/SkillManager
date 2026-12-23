@@ -1,6 +1,6 @@
 # AI model for SkillManager
 
-A small AI model that reads the texts of skills and reports suspicious ones. It finds some of the harmful skills that fixed rules miss. You train the model yourself, on your own computer: it needs less than 5 GB of memory and no graphics card. After that, SkillManager uses it in every scan.
+A small AI model that reads the texts of skills and reports suspicious ones. It finds many harmful skills that fixed rules miss. You train the model yourself, on your own computer: it needs less than 5 GB of memory and no graphics card. After that, SkillManager uses it in every scan.
 
 [Deutsche Version](README.de.md)
 
@@ -41,11 +41,11 @@ uv run skillmanager-ai train
 
 This command loads the collections (3.3 GB from the internet, of which about 0.6 GB stay on the disk), trains the model, measures how good it is and saves it as `model/skills.skillmodel`. The very first command also gets Python and the libraries it needs.
 
-On our test computer with four cores, all of it took 57 minutes, 12 of them for loading and 33 for training. On an older laptop it can be more than two hours; the command always shows how long it will still take. It never needed more than 2.1 GB of memory.
+On our test computer with four cores, all of it took about 105 minutes, 13 of them for loading and 63 for training. On an older laptop it can be more than 6 hours; the command always shows how long it will still take. It never needed more than 2.3 GB of memory.
 
 You can stop with Ctrl+C at any time, also while it is loading. The same command goes on from there later. If the computer goes to sleep, the training pauses too.
 
-**5. Choose it in SkillManager:** under *Settings* → *AI model*, click *Choose…* and open the file `ai/model/skills.skillmodel`. The app keeps a copy of it and also looks at the skills that you have already scanned.
+**5. Choose it in SkillManager:** under *Settings* → *AI model*, click *Choose…* and open the file `ai/model/skills.skillmodel`. The app keeps a copy of it and also looks at the skills that you have already scanned. On our test computer, that takes about ten seconds per skill, and more than a minute for very long ones.
 
 ## Checking skills without the app
 
@@ -67,28 +67,29 @@ If the model reports harmless skills by mistake or misses harmful ones, give the
 uv run skillmanager-ai add FOLDER --harmless
 ```
 
-Remembers all skills in this folder as harmless; with `--harmful`, as harmful. The next `train` learns from them and starts from the beginning for that.
+Remembers all skills in this folder as harmless; with `--harmful`, as harmful. The next `train` learns from them and starts from the beginning for that. Your skills count far more than those of the collections, so even a single one makes a difference.
 
 If you made a mistake, add the same skill again with the other option: the last one counts. To make the tool forget all of your own skills, delete the folder `own`.
 
-An experiment with 216 harmless skills of one vendor and six harmful ones that the model had missed: before, it reported two of 45 of the harmless ones by mistake, afterwards none. Of the six harmful ones, it then found five.
-
 ## How good is it?
 
-We trained a model exactly as this guide says, without own skills, and then showed it skills that played no part in learning or in choosing the settings. The table says how many of them SkillManager calls *Safe*. For harmful skills, fewer is better; for harmless ones, more.
+We trained a model exactly as this guide says, without own skills, and then showed it skills that it had not learned from. The table says how many of them SkillManager calls *Safe*. For harmful skills, fewer is better; for harmless ones, more.
 
 | Skills | SkillManager alone | With the AI model |
 | --- | --- | --- |
-| 774 harmful ones | 80 (10.3%) | 50 (6.5%) |
-| 390 harmless ones | 375 (96.2%) | 370 (94.9%) |
-| 144 harmless ones by Anthropic, Hugging Face, OpenAI, Trail of Bits and Vercel | 142 (98.6%) | 136 (94.4%) |
+| 589 harmful ones from SkillTrustBench | 55 (9.3%) | **0** |
+| 460 harmless ones from SkillTrustBench | 440 (95.7%) | 404 (87.8%) |
+| 570 harmless ones from ClawHub, chosen at random | 521 (91.4%) | 440 (77.2%) |
+| 143 harmless ones by Anthropic, Hugging Face, OpenAI, Trail of Bits and Vercel | 141 (98.6%) | 121 (84.6%) |
 
-So the model finds 30 of the 80 harmful skills that SkillManager alone misses. In return, it wrongly reports about one to four of a hundred harmless ones, most likely those that are about security themselves. If only the model reports something, the verdict is *Caution*, never *Do not install*.
+With the model, none of the 589 harmful skills got through, and 993 of all 1,049 verdicts (94.7%) were right. The others were all false alarms. If only the model reports something, the verdict is *Caution*, never *Do not install*. [accuracy.md](../docs/accuracy.md#harmful-skills) explains how we measured and why the numbers may be slightly too good.
 
-- It is **good** at skills that secretly set up a program that keeps running: 19 of 19.
-- It is **bad** at instructions that steer the agent in another direction with ordinary words (2 of 22) and at changed settings files (2 of 11).
+**This is no guarantee.** Nearly all harmful skills in the first row were made by a program that put attacks into harmless skills, and the model has learned from other skills that the same program made. So we also tried what it cannot know, both times with a simpler model that has only one network:
 
-The first two rows are skills from SkillTrustBench. Most of the harmful ones were made by a program that put attacks into harmless skills; real attacks can be harder to find. Your own model will be about as good, but not exactly the same, because every computer calculates a little differently. At the end, `train` measures it with the same 80 harmful skills and 400 harmless ones.
+- **New kinds of attacks.** For an experiment, we trained a model that had never seen six kinds of attacks, for example services that keep running in the background, changed settings files, and entries in the agent's memory. Of 98 skills with such attacks, SkillManager alone found 62, together with this model 91 (93%).
+- **Skills from a real directory.** ClawHub checks its skills itself and gives the reason for its verdict in one sentence. For a second experiment, we held back 196 skills whose reason speaks of harm or deception. SkillManager alone called 142 of them (72%) *Safe*, with the AI model still 73 (37%). So more than one in three gets through anyway. Many of these skills do not attack your computer but deceive you or others: they invent results, send data to an address that they do not name, or get around blocks.
+
+Your own model will be about as good, but not exactly the same, because every computer calculates a little differently. At the end, `train` measures it with the 55 harmful skills that SkillManager alone misses and with the 460 harmless ones. It may well miss one of the 55.
 
 Do not measure your model with skills that you gave it to learn from: it only recognises those again.
 
@@ -96,13 +97,13 @@ Do not measure your model with skills that you gave it to learn from: it only re
 
 - **Name a reason.** It shows the lines that resemble attacks. Whether there really is something harmful is for you to judge.
 - **Other languages.** The base model and nearly all skills in the collections are in English. In other languages its verdict is worth little.
-- **Read everything.** It does not read programs, PDFs and pictures. It also leaves out files larger than 1 MB, and of very long skills it only reads the first 200 pieces, about 70 pages. If a text is missing because of that, the skill says so.
-- **Find real malware reliably.** SkillManager's fixed rules are better at recognising commands that download and start something. The model adds to them and does not replace them.
+- **Read everything.** It does not read programs, PDFs and pictures. It also leaves out files larger than 1 MB, and in very long skills it stops after 1000 pieces, about 350 pages. If a text is missing because of that, the skill says so, and SkillManager does not call it *Safe*.
+- **Replace the fixed rules.** It adds to them. It does not see what is inside programs or what is only loaded later.
 - **Withstand targeted deception.** Someone who knows a model can change a text until it overlooks it.
 
 ## Data and licenses
 
-The tool loads these collections from Hugging Face and GitHub, always exactly the version that is named in [sources.py](src/skillmanager_ai/sources.py). Nothing of them is in this repository.
+The tool loads these collections from Hugging Face and GitHub, always exactly the version that is named in [sources.py](src/skillmanager_ai/sources.py).
 
 | Collection | By | License | Content |
 | --- | --- | --- | --- |
@@ -113,25 +114,29 @@ The tool loads these collections from Hugging Face and GitHub, always exactly th
 | [microsoft/skills](https://github.com/microsoft/skills) | Microsoft | MIT | Harmless skills of a well-known vendor, often with strict instructions |
 | [skill-inject](https://huggingface.co/datasets/aisa-group/skill-inject) | Schmotz, Beurer-Kellner, Abdelnabi and Andriushchenko | MIT | Hidden instructions that are mixed into harmless skills |
 | [Nemotron-RL-Agentic-Indirect-Prompt-Injection-v1](https://huggingface.co/datasets/nvidia/Nemotron-RL-Agentic-Indirect-Prompt-Injection-v1) | NVIDIA | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Hidden instructions that are mixed into harmless skills |
-| [SkillTrustBench](https://huggingface.co/datasets/cuhk-zhuque/SkillTrustBench) | Tencent Zhuque Lab | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) | **Only for measuring** |
+| [SkillTrustBench](https://huggingface.co/datasets/cuhk-zhuque/SkillTrustBench) | Tencent Zhuque Lab | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) | Skills with an attack that was put into them, and harmless ones. The model learns from three quarters of them, the rest is only for measuring |
 
 The base model is [Ettin Encoder 17M](https://huggingface.co/jhu-clsp/ettin-encoder-17m) by Johns Hopkins University, also under the MIT license.
 
-SkillTrustBench is only used for measuring, because this collection may not be used for commercial purposes. Nothing of it is in the finished model.
+**Only for non-commercial purposes.** SkillTrustBench may not be used for commercial purposes. Your model has learned from it, so do not use the model commercially either. If you pass it on, do so under the same license and say what it learned from; the names and licenses are in the model file, too. The other collections and the base model allow any use.
+
+This repository has two lists with numbers of skills, but no texts from them:
+
+- [hub.txt](src/skillmanager_ai/hub.txt) says for which suspicious skills of ClawHub the directory's own reason really speaks of harm or deception. This is based only on these short reasons and not free of mistakes.
+- [benchmark.txt](src/skillmanager_ai/benchmark.txt) says which skills of SkillTrustBench are only for measuring, and which of them the fixed rules miss. The license of SkillTrustBench applies to this list.
 
 Only sequences of numbers end up on your disk, no readable texts. Otherwise a virus scanner would report the harmful examples, or an agent could read and follow them.
-
-The licenses of the other collections and of the base model also allow you to pass on your model. Say what it learned from when you do; the names and licenses are in the model file, too.
 
 ## How it works
 
 1. **Cutting.** Every skill is cut into pieces of 256 word parts, about 15 lines. Above each piece stand the name and description of the skill and the path of the file. That way the model can notice that a passage does not fit the purpose of the skill.
-2. **Rating.** The network gives every word part a number: how much does it look like a part of an attack? The twelve highest numbers make the strength of the piece, the strongest piece that of the skill. That is why the model can also name the lines that made the difference.
-3. **Learning, first round.** The base model already knows language and program code. Now it learns from randomly chosen pieces of harmless and harmful skills. For this, known attack texts are also mixed into harmless skills and, for comparison, harmless texts into other harmless skills. Otherwise it would only learn that a sudden change of subject is suspicious.
-4. **Learning, second round.** The model looks through 30,000 harmless pieces, picks the ones that look most suspicious to it, and learns mostly from them. That way it notices that strict instructions are not yet an attack. Microsoft's skills and those that you added yourself always come up in both rounds.
-5. **Two networks, one result.** Which examples a network sees is partly chance, and it learns wrong things from that, too. So the tool trains two networks, each from the beginning and with other examples, and takes the mean of their weights. The result is a single network that is as fast as either of them, but better at telling skills apart. With `train --networks 3` it trains three; that takes longer and brought little more in our experiments.
-6. **Threshold.** The tool uses 800 harmless skills that the model has not learned from to decide from which strength on a skill is reported: of such skills, it should report about 0.5%.
-7. **Shrinking and measuring.** Every weight gets one byte instead of four. The finished file has 18 MB and contains no program code. Exactly this network is measured.
+2. **Rating.** Two networks give every word part a number: how much does it look like a part of an attack? The mean of the two counts. The twelve highest values make the strength of the piece, the strongest piece that of the skill. That is why the model can also name the lines that made the difference.
+3. **Learning, first round.** The base model already knows language and program code. Now it learns from pieces of harmless and harmful skills. For many of the harmful ones, the tool finds the harmless original and sees from the difference which lines are the attack. In the others, it takes the passage whose words fit an attack best. Known attack texts are also mixed into other harmless skills and, for comparison, harmless texts into other harmless skills. Otherwise the model would only learn that a sudden change of subject is suspicious.
+4. **Learning, second round.** The model looks through 30,000 harmless pieces, picks the ones that look most suspicious to it, and learns mostly from them. That way it notices that strict instructions are not yet an attack. Microsoft's skills, harmless ones that look suspicious, and those that you added yourself always come up in both rounds.
+5. **Two networks instead of one.** They learn one after the other and independently, each from other examples that are chosen at random. A single network misses more or fewer attacks depending on chance, but two of them seldom miss the same one.
+6. **Looking at the whole.** Some harmful skills have no suspicious passage: every step looks ordinary, and only together do they cause harm. So another, much simpler part of the model looks at which words and pairs of words occur in the whole skill. It learns only from the skills of ClawHub and from your own. If it reports something, the skill says that it resembles harmful ones as a whole.
+7. **Thresholds.** The tool uses 800 harmless skills that the model has not learned from to decide when a skill is reported: of such skills, the two networks together should report about 10% and the look at the whole about 4%. This is strict on purpose. A false alarm costs you a few minutes, a missed attack perhaps your passwords.
+8. **Shrinking and measuring.** Every weight gets one byte instead of four. The finished file has 22 MB and contains no program code. Exactly this model is measured.
 
 Why it matters that skills are held back: many copies of the same skill can be found on the internet. The tool recognises nearly identical texts and skills of the same author and uses either all of them for learning or all of them for measuring. Otherwise the model would only recognise what it has already seen.
 
@@ -141,4 +146,4 @@ Why it matters that skills are held back: many copies of the same skill can be f
 uv run pytest
 ```
 
-Runs the tests. They need no internet and take one to two minutes: they train tiny networks with texts that were written for the tests.
+Runs the tests. They need no internet and take a few minutes: they train tiny networks with texts that were written for the tests.

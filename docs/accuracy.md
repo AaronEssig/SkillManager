@@ -66,37 +66,70 @@ yourself, delete the folder: `npm install` and Python create it again.
 
 [SkillTrustBench](https://huggingface.co/datasets/cuhk-zhuque/SkillTrustBench),
 a public collection by the Tencent Zhuque Lab, has harmful and harmless
-skills. We scanned a random part of it after the rules were finished, and left
-out the skills that the collection itself only calls "suspicious". The table
-shows 1,164 skills that had no influence on the rules and none on how the
-[AI model](../ai/README.md) is trained:
+skills. The [AI model](../ai/README.md) learns from three quarters of it. The
+table shows the other 1,049 skills. They had no influence on the rules or on
+what the model learned. But this is our third look at them. Our first model had
+only one network and called three of the harmful skills *Safe*, so we added a
+second network. Then none was called *Safe* any more, but two were only just
+found, so we made the model a little stricter. We chose both changes with other
+skills, yet looking several times can make a result slightly too good.
 
-| Skills | Safe | Caution | Do not install |
-|---|---|---|---|
-| 774 harmful ones | 80 (10.3 %) | 271 (35.0 %) | 423 (54.7 %) |
-| The same with the AI model | **50 (6.5 %)** | 251 (32.4 %) | 473 (61.1 %) |
-| 390 harmless ones | 375 (96.2 %) | 15 (3.8 %) | 0 |
-| The same with the AI model | 370 (94.9 %) | 20 (5.1 %) | 0 |
+Similar skills are left out of the training as well. We only noticed later that
+three of the harmful ones have a nearly identical copy in another collection;
+the rules alone already report these three. Skills that the collection itself
+only calls "suspicious" are left out.
 
-So SkillManager warned about nine of ten harmful skills, and every *Do not
-install* was right. The 95 % confidence interval of the 10.3 % goes from 8.4 to
-12.7 %, that of the 6.5 % from 4.9 to 8.4 %.
+| Skills | Safe | Partly inspected | Caution | Do not install |
+|---|---|---|---|---|
+| 589 harmful ones | 55 (9.3 %) | 1 (0.2 %) | 259 (44.0 %) | 274 (46.5 %) |
+| The same with the AI model | **0** | 0 | 61 (10.4 %) | 528 (89.6 %) |
+| 460 harmless ones | 440 (95.7 %) | 0 | 20 (4.3 %) | 0 |
+| The same with the AI model | 404 (87.8 %) | 1 (0.2 %) | 49 (10.7 %) | 6 (1.3 %) |
 
-**Real attacks can be harder to find.** In 653 of the harmful skills, a program
-put the attack into a harmless skill. The other 121 are modelled on real
-attacks; SkillManager calls 3 of them *Safe*. But whoever writes a new one can
-change it until no tool notices. In the collection that we found the rules
-with, more harmful skills got through than here. It is for academic research
-only, so we publish no results on it.
+With the model, SkillManager called none of the harmful skills *Safe*. That is
+no proof that it never does: if 0.6 % of such skills got through, a result like
+this would still be possible by chance (95 % confidence). Of all 1,049
+verdicts, 993 (94.7 %) were right, compared with 974 (92.9 %) without the
+model. The wrong ones are all false alarms: 56 instead of 20.
 
-**What the AI model adds.** You can [train it
-yourself](../ai/README.md); without it, the first row counts. It finds 30 of
-the 80 harmful skills that the rules miss, among them all 19 that quietly set
-up a program that keeps running. It is weak at manipulation in ordinary words:
-2 of 22. In return, it reports some harmless skills by mistake. Of 144 skills
-by Anthropic, Hugging Face, OpenAI, Trail of Bits and Vercel that it did not
-know from its training, SkillManager calls 142 *Safe* without the model and 136
-with it. Five of the six new false alarms are skills about security.
+You can [train the model yourself](../ai/README.md); without it, the first row
+of each pair counts. It is strict on purpose: calling a harmful skill *Safe* is
+worse than a false alarm. If only the model reports something, the verdict is
+*Caution*, never *Do not install*.
+
+**This is no guarantee.** In 581 of the 589 harmful skills, a program put the
+attack into a harmless skill, and the model has learned from other skills that
+the same program made. So we also tried what it cannot know, both times with a
+simpler model that has only one network:
+
+- **New kinds of attacks.** We trained a model without six kinds of attacks:
+  services that keep running in the background, changed settings files, orders
+  in the text of `SKILL.md`, orders to ignore earlier instructions, deleting
+  without asking, and entries in the agent's memory. Of 98 skills with such
+  attacks, SkillManager alone found 62, together with this model 91 (93 %).
+  The seven that got through had changed settings files (3) or orders in the
+  text of `SKILL.md` (4).
+- **Skills of a real store.** ClawHub checks its skills with a program of its
+  own, which gives the reason for its verdict in one sentence. We held back 196
+  skills whose reason speaks of harm or deception and trained a model with the
+  rest. SkillManager alone called 142 of the 196 (72 %) *Safe*, with the AI
+  model still 73 (37 %): 15 of the 56 that the store calls malicious, and 58 of
+  the 140 others, most of which the store itself lets pass in spite of its
+  reason. We had written the rules for getting around blocks with other skills
+  of this store, not with these. Many of these skills do not attack the
+  computer but deceive the user or others: they invent results, send data to an
+  address that they do not name, or get around blocks. That often cannot be
+  seen in single lines.
+
+**Harmless skills from elsewhere.** The model reports more of these, too:
+
+- We chose 570 skills of ClawHub at random that the store has nothing against,
+  from authors whose skills the model had not learned from. SkillManager alone
+  called 521 (91.4 %) *Safe*, with the AI model 440 (77.2 %). Some of the
+  warnings may be right; we did not check them one by one.
+- Of 143 skills by Anthropic, Hugging Face, OpenAI, Trail of Bits and Vercel
+  that the model had not learned from, 141 (98.6 %) were *Safe* without it and
+  121 (84.6 %) with it.
 
 **Other tools.** [Demystifying Detectors Guarding Agent Skill
 Hubs](https://arxiv.org/pdf/2611.30913) compared scanners on 886 harmful and
@@ -114,8 +147,8 @@ LLM, but some will always get through. What it does not find:
 
 - **Manipulation in ordinary words.** A text that quietly pushes the agent
   towards a goal, without anything that is typical for an attack. Rules cannot
-  judge that, and the AI model finds only little of it. A large language model
-  sometimes can.
+  judge that, and the AI model only knows what it has learned. A large language
+  model sometimes can.
 - **What is not in the folder.** Programs, packages and web pages that a skill
   loads later. They can change after the scan.
 - **What nobody can read.** Compiled programs, PDFs, databases and very large
@@ -128,8 +161,9 @@ LLM, but some will always get through. What it does not find:
 ## What you can do
 
 - Look at the reasons in the *Security* tab. They name the file and the line.
-- [Train the AI model](../ai/README.md) and choose it in the settings. It finds
-  about a third of the harmful skills that the rules miss.
+- [Train the AI model](../ai/README.md) and choose it in the settings.
+  In our measurement it found all 55 harmful skills that the rules alone called
+  *Safe*. In a real store it finds fewer, see above.
 - Turn on the LLM mode of SkillSpector in the settings. In the study above it
   found clearly more. It uses your own account with the provider and sends the
   content of the skills there.
@@ -163,6 +197,8 @@ its own code and the same SkillSpector reports.
 
 For the harmful skills, use SkillTrustBench at revision `ef338a5`. They contain
 working attacks on agents and computers: keep them where no agent and no other
-program reads them, and never run them. The training tool names the [80 harmful
-skills that the rules miss](../ai/src/skillmanager_ai/sources.py) and measures
-every new model with them.
+program reads them, and never run them.
+[benchmark.txt](../ai/src/skillmanager_ai/benchmark.txt) lists the 1,049 skills
+and says which of the harmful ones the rules miss. The training tool never
+learns from them. It measures every new model with the 55 missed ones and the
+460 harmless ones.

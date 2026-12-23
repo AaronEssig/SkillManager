@@ -274,7 +274,8 @@ count towards the verdict".
   nothing.
 - **Status** (`securityStatus`): the verdict, if it is *Do not install* or
   *Caution*; otherwise *partly inspected* if a gap is open, SkillSpector
-  stopped early or the own checks did not finish; otherwise *safe*.
+  stopped early, the own checks did not finish or an AI model (5.4) is in use
+  and has not read all of the skill; otherwise *safe*.
 
 **Where the levels come from.** For every SkillSpector rule and every own
 check, we counted how often it hits harmful and harmless skills: in one half
@@ -328,21 +329,40 @@ it with the version that is twice as large: at the same number of false
 alarms, both found about the same share of the harmful skills that the rules
 miss.
 
-**What it learns from** (`ai/src/skillmanager_ai/sources.py`). Only
-collections whose license allows any use (MIT, CC BY 4.0), each at a fixed
-version. MalSkillBench (5.3) is for academic research only and is not used,
-neither for training nor for measuring. SkillTrustBench may not be used
-commercially; the tool only measures with it, and nothing from it ends up in
-the model. What is stored on the disk are numbers, not texts, so that no virus
-scanner or agent trips over the harmful skills.
+**What it learns from** (`ai/src/skillmanager_ai/sources.py`). Published
+collections, each at a fixed version. All but one allow any use (MIT, CC BY
+4.0). SkillTrustBench may not be used commercially (CC BY-NC-SA 4.0), and
+neither may a model that has learned from it; the guide and the tool say so. We
+accept that, because no other collection has so many different attacks
+together with the harmless originals. MalSkillBench (5.3) is for academic
+research only and is not used, neither for training nor for measuring. What is
+stored on the disk are numbers, not texts, so that no virus scanner or agent
+trips over the harmful skills.
 
-**Interruptions.** Loading and training take an hour or two, so both can be
+**What is held back.** Three quarters of SkillTrustBench are learned from. The
+rest (`benchmark.txt`, 1,049 skills) only serves to measure. Skills that are
+alike are either all in one part or all in the other.
+
+**Whom to believe.** The ClawHub store calls many skills malicious or
+suspicious only because they are about security, and some of its harmless ones
+deceive the user by its own words. `hub.txt` says for 2,979 of them what the
+store's one-line reason really speaks of: harm or deception (621), nothing bad
+(140), or neither clearly (2,218). Nothing is learned from the last group.
+
+**Interruptions.** Loading and training take about two hours, so both can be
 stopped at any time, also by a power cut, and go on from the last saved place.
 Every collection is written to a folder of its own that gets its final name
 only when it is complete; the largest one, a single file of 3 GB, also saves
 its place about every 100 MB. The training saves its state every five minutes
 and ends up with the same weights as without a stop. Only one run at a time
 can work in a folder.
+
+**Faulty memory.** Where one bit of the memory is defective, a weight can
+suddenly be 2^64 times as large, and the network would be ruined without
+anybody noticing. The training therefore looks at all its numbers before it
+saves them. If one is impossible, it says so, saves nothing, and goes on from
+the last correct state the next time. The files of the base model are compared
+with their checksums before every use.
 
 **Pieces.** A skill is cut into pieces of 256 tokens. Above each one stand the
 name and description of the skill and the path of the file, because the same
@@ -351,36 +371,57 @@ order can be the purpose of one skill and an attack in another. The app
 (`pieces.py`); both test suites check it with the same file,
 `ai/tests/fixtures/pieces.json`.
 
-A skill can be longer than the 200 pieces that the model looks at, or have
-files that are larger than 1 MB or no text. Whoever hides something there
-must not get a clean result: the app and the tool say that not everything was
-read. Links are followed as long as they stay inside the skill.
+A skill can be longer than the 1,000 pieces that the model looks at (about one
+in a thousand is), or have files that are larger than 1 MB or no text. Whoever
+hides something there must not get a clean result: the app and the tool say
+that not everything was read, and the app calls such a skill *Partly
+inspected* instead of *Safe*. Links are followed as long as they stay inside
+the skill.
 
-**Learning** (`train.py`). The network gives every token a number. The mean of
+**Learning** (`train.py`). A network gives every token a number. The mean of
 the twelve highest ones is the strength of the piece, the strongest piece
 decides for the skill. So the model can say where it found something.
 
+- Most harmful skills are a harmless one that an attack was put into. The tool
+  looks for the original among the harmless skills (`originals.py`) and takes
+  the lines that it does not have for the attack. So the network learns from
+  the attack itself and not from everything around it.
 - Few harmful skills are public, and many of them are generated from a few
-  templates. Known attack texts are therefore also put into harmless skills.
-  For comparison, harmless texts are put into other harmless skills; otherwise
-  the model would only learn to notice a change of subject.
+  templates. Known attack texts are therefore also put into other harmless
+  skills. For comparison, harmless texts are put into harmless skills as well;
+  otherwise the model would only learn to notice a change of subject.
 - In the second round, half of the harmless pieces are the ones that looked
   most suspicious to the model after the first round, out of 30,000 that it
-  looks through. In harmful skills whose attack nobody has marked, the piece
-  that looks most like one is taken for it.
+  looks through.
+- In a quarter of the harmful skills, nobody has marked the attack, and most of
+  their pieces are harmless. The network learns from the piece whose words
+  speak most for an attack, in the second round also from those that look most
+  like one to itself. What the words say comes from a small model of its own
+  (`words.py`), learned from all collections in two minutes. In skills whose
+  attack is marked, it points to the right piece in 98 % of the cases.
 - Skills that the user added and those of one well-known vendor (Microsoft)
   come up in every round, several times each. Chosen by chance among 18,000
   others, most of them would never be seen, and adding a skill would change
   nothing. The vendor's skills show the model that strict instructions are
-  normal in professional skills.
+  normal in professional skills. Harmless skills that look suspicious come up
+  in every round, too, but only once.
 - Skills with nearly the same text or the same author stay together. They are
   used either for learning or for measuring, never for both.
 - Which examples a network sees is partly chance, and two trainings disagree
-  about many skills. The tool therefore trains two networks from the same
-  start and takes the mean of their weights
-  ([model soups](https://arxiv.org/abs/2203.05482)). The result is one network,
-  as fast as either of them, that tells harmful and harmless skills apart
-  better than both. A third network added little.
+  about some skills. Of 604 harmful skills, four networks that had learned in
+  nearly the same way missed 0, 1, 3 and 15. So the tool trains two, one after
+  the other, and the model uses the mean of their answers. Any two of the four
+  missed only one or two together, with slightly fewer false alarms, and nearly
+  all other harmful skills came out clearly further above the threshold. The
+  price is twice the time, for the training and for every skill in the app. The
+  mean of the weights of two networks
+  ([model soups](https://arxiv.org/abs/2203.05482)) would cost the app no time,
+  but found no more harmful skills than one network and reported more harmless
+  ones.
+- The model takes the mean for every token. The mean for every skill was about
+  as good, but this way both networks fit into one graph with one answer. They
+  also share the table of words, which is not trained. It is by far the largest
+  part, so the second network makes the file only a fifth larger.
 - Before every step the tool looks at its own memory. If it needs more than
   4.5 GB, it computes a batch in smaller parts. Batches are filled up to a few
   fixed lengths, because PyTorch keeps some memory for every new one.
@@ -392,33 +433,64 @@ answers so much, though, that the model was of little use: a few numbers
 inside this kind of network are far larger than all others, and rounding them
 to the same steps wipes out the rest.
 
-**Threshold and measurement** (`pipeline.py`). Both use the finished network,
-because the smaller weights still change its answers a little. The threshold
-is set with 800 harmless skills that were held back, so that about 0.5 % of
-such skills are reported. That would be the four highest scores, and where
-exactly those lie is chance. The tool therefore fits a curve to the highest
-40 and reads the threshold from it. With 1 %, the model found about a quarter
-more of the skills that the rules miss, but reported more than twice as many
-harmless ones by mistake.
+**Words** (`words.py`). The networks look for a passage that does not belong in
+a skill. Many harmful skills of a real store have none: every step looks
+ordinary, and what they do as a whole harms the user. The model therefore has
+another, much simpler part, a logistic regression over the words and pairs of
+neighbouring words of the whole skill. It learns only from the store and from
+the user's own skills, in one to two minutes. In a skill that an attack was put
+into, nearly all words are those of a harmless one, so the collections with
+such skills would only teach it wrong things. Alone, it finds hardly any of
+those; for harmful skills of the store it is clearly better than the networks.
+A skill is reported if either the networks or the words report it. The words
+cannot say where the attack is, only which lines resemble harmful skills most,
+so the app gives a reason of its own (*Resembles harmful skills*). A skill that
+the user added counts as much as ten of the store; with less, half of the
+harmless skills that a user adds because they were reported would still be
+reported.
 
-Then the tool counts, in the independent collection, how many harmless skills
-the model reports and how many of the harmful ones that the rules miss. Only
-these show what the model adds. The app shows both numbers.
-[accuracy.md](accuracy.md#harmful-skills) has the results of one model.
+**Thresholds and measurement** (`pipeline.py`). Both use the finished model,
+because the smaller weights still change its answers a little. The thresholds
+are set with 800 harmless skills of the store that were held back: the networks
+report about 10 % of them, the words about 4 %. That is strict. A harmful skill
+that is called *Safe* can do real damage, a false alarm costs a look at the
+lines that the app names. For the 604 harmful skills from above, 7 % and 3 %
+would do: together with the rules, none of them was called *Safe*. But many
+harmful skills of the store are harder to find. Of the 196 that accuracy.md
+speaks of, the rules alone call 72 % *Safe*. With the model, that depends on how
+strict it is, here on average over all pairs of the four networks:
 
-**File.** One file with a header (JSON), the tokenizer and the network (ONNX).
-The app checks sizes and SHA-256 sums. Reading the file runs no code from it.
+| Networks and words report about | Harmful skills still *Safe* | Harmless skills of the store that the model reports |
+|---|---|---|
+| 7 % and 3 % | 44 % | 10 % |
+| 10 % and 4 % | 37 % | 13 % |
+| 15 % and 4 % | 35 % | 17 % |
+
+Where exactly the few highest scores lie is chance. For a share as small as
+4 %, the tool therefore fits a curve to the upper part and reads the threshold
+from it.
+
+Then the tool counts, in the part of SkillTrustBench that was held back, how
+many harmless skills the model reports and how many of the harmful ones that
+the rules miss. Only these show what the model adds. The app shows both
+numbers. [accuracy.md](accuracy.md#harmful-skills) has the results of one
+model.
+
+**File.** One file with a header (JSON), the tokenizer, the weights of the
+words and the graph with the networks (ONNX). The app does not need to know how
+many there are. It checks sizes and SHA-256 sums. Reading the file runs no code
+from it.
 The tokenizer is compressed, and a small file could unpack to more than there
 is memory, so its size has a limit.
 
 **In the app.** The app copies the chosen file into its own folder and looks
 at every scanned skill, also at the ones that were scanned before. It computes
 with WebAssembly (`onnxruntime-web`): no Python, no separate library for every
-system, and the network only reaches the memory it was given. It does so in a
-separate thread, with up to four cores and five minutes per skill. If that
-does not work, the skill keeps its verdict without the model and says so in
-the details. The thread has a memory limit of its own, and it ends at once if
-the user cancels the scan or chooses another model. No text leaves the
+system, and the networks only reach the memory they were given. It does so in a
+separate thread, with up to four cores and ten minutes per skill. If that
+does not work, the skill is *Partly inspected* instead of *Safe*, and the
+details say why. The thread has a memory limit of its own, and it ends at once
+if the user cancels the scan or chooses another model. No text leaves the
 computer.
 
 **In the verdict** (5.3), a report of the model is one strong sign: 3 points,
@@ -465,7 +537,7 @@ only show a place, not name a reason. Together with another strong sign, it is.
 - Every own check has harmful samples and harmless look-alikes, all written
   for the tests. The time limit is tested with a thread that hangs.
 - The tool in `ai/` has its own tests (pytest). They train tiny networks on
-  made-up stories, so they need no internet and take one to two minutes. The
+  made-up stories, so they need no internet and take a few minutes. The
   app and the tool check the same small model and the same skills
   (`ai/tests/fixtures`) and have to come to the same result.
 - Playwright `_electron` smoke test: app starts, lists fixture skills,
