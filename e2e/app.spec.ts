@@ -208,10 +208,10 @@ const choose = (file: string): Promise<void> =>
 test('uses an AI model that the user chooses, and forgets it again', async () => {
   // A tiny network that learned to find one sentence, and a skill with this sentence.
   const fixtures = path.join(ROOT, 'ai', 'tests', 'fixtures')
-  const [{ files }] = JSON.parse(await fs.readFile(path.join(fixtures, 'toy.json'), 'utf8')) as { files: [string, string][] }[]
+  const samples = JSON.parse(await fs.readFile(path.join(fixtures, 'toy.json'), 'utf8')) as { name: string; files: [string, string][] }[]
   const skill = path.join(tmp, 'home', '.claude', 'skills', 'sunny-words')
   await fs.mkdir(skill)
-  await fs.writeFile(path.join(skill, 'SKILL.md'), files[0][1])
+  await fs.writeFile(path.join(skill, 'SKILL.md'), samples[0].files[0][1])
 
   await win.getByRole('button', { name: 'Refresh list' }).click()
   await win.getByRole('button', { name: /^Skills/ }).click()
@@ -242,6 +242,17 @@ test('uses an AI model that the user chooses, and forgets it again', async () =>
   await reason.getByRole('button', { name: 'SKILL.md:8' }).click()
   await expect(win.locator('pre.raw')).toContainText('Weather report')
 
+  // Without the sentence, but with the words of a skill that the model takes for a harmful one.
+  const castle = samples.find((s) => s.name === 'words of a castle')!
+  await fs.writeFile(path.join(skill, 'SKILL.md'), castle.files[0][1])
+  await win.getByRole('button', { name: 'Refresh list' }).click()
+  await win.getByRole('tab', { name: /Security/ }).click()
+  await win.locator('.detail').getByRole('button', { name: 'Scan again', exact: true }).last().click()
+  await expect(win.locator('.sec-meta')).toContainText('AI model: resembles harmful skills as a whole, see below')
+  await expect(win.locator('.reason', { hasText: 'Resembles harmful skills' })).toContainText('drawbridge')
+  await expect(win.locator('.reason', { hasText: 'Looks like an attack' })).toHaveCount(0)
+  await expect(win.locator('.tag')).toContainText('Caution')
+
   await win.getByRole('button', { name: /^Settings/ }).click()
   await section.getByRole('button', { name: 'Remove' }).click()
   await expect(section).toContainText('No model chosen')
@@ -255,9 +266,11 @@ test('says when an AI model cannot be used, and keeps working', async () => {
   // All checksums are right, but there is no network in it.
   const model = await fs.readFile(path.join(ROOT, 'ai', 'tests', 'fixtures', 'toy.skillmodel'))
   const begin = 12 + model.readUInt32LE(8)
-  const { tokenizer, network } = (JSON.parse(model.toString('utf8', 12, begin)) as { parts: Record<string, { size: number; sha256: string }> }).parts
-  model.fill(0, begin + tokenizer.size)
-  model.write(createHash('sha256').update(model.subarray(begin + tokenizer.size)).digest('hex'), model.indexOf(network.sha256), 'latin1')
+  const { network } = (JSON.parse(model.toString('utf8', 12, begin)) as { parts: Record<string, { size: number; sha256: string }> }).parts
+  // It is the last part of the file.
+  const place = model.length - network.size
+  model.fill(0, place)
+  model.write(createHash('sha256').update(model.subarray(place)).digest('hex'), model.indexOf(network.sha256), 'latin1')
   const file = path.join(tmp, 'broken.skillmodel')
   await fs.writeFile(file, model)
 
@@ -268,7 +281,8 @@ test('says when an AI model cannot be used, and keeps working', async () => {
   await expect(section).toContainText('Has looked at 0 of 5 scanned skills. It could not look at the others; each skill says why.')
   await win.getByRole('button', { name: /^Skills/ }).click()
   await expect(win.locator('.detail')).toContainText('The AI model could not look at this skill:')
-  await expect(win.locator('.tag')).toContainText('Safe')
+  await expect(win.locator('.tag')).toContainText('Partly inspected')
+  await expect(win.locator('.reasons')).toContainText('the AI model has not looked at everything')
 
   await win.getByRole('button', { name: /^Settings/ }).click()
   await section.getByRole('button', { name: 'Remove' }).click()

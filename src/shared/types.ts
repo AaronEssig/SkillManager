@@ -202,6 +202,11 @@ export interface AiCheck {
   first?: number
   last?: number
   snippet?: string
+  /**
+   * It reports the skill for the words of all its files. The passage is the one
+   * that says the most, but there may be nothing wrong with it alone.
+   */
+  whole?: boolean
   /** It did not read everything: the skill is very long, or has files that are too large or no text. */
   partial?: boolean
   /** Why there is no result: "timeout" or a message. */

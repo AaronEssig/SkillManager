@@ -47,7 +47,7 @@ def test_no_text_is_stored(tmp_path):
 
 def test_only_the_lines_of_a_known_attack_are_marked(tmp_path):
     text = story(2, 40)
-    store = Store.open([write(tmp_path / "a", [Example("x", True, [("SKILL.md", text)], attack=frozenset({20, 21}))])])
+    store = Store.open([write(tmp_path / "a", [Example("x", True, [("SKILL.md", text)], attack={0: frozenset({20, 21})})])])
     cutter = Cutter(tokenizer(), SMALL)
     pieces = cutter.cut([("SKILL.md", text)]).pieces
     for i, p in enumerate(pieces):
@@ -57,13 +57,22 @@ def test_only_the_lines_of_a_known_attack_are_marked(tmp_path):
         assert not store.marks(i)[: p.start].any()
 
 
+def test_an_attack_can_be_in_any_file_of_a_skill(tmp_path):
+    files = [("SKILL.md", story(2, 40)), ("logo.png", "no text"), ("scripts/run.py", story(3, 40))]
+    store = Store.open([write(tmp_path / "a", [Example("x", True, files, attack={2: frozenset({20, 21})})])])
+    for i, p in enumerate(Cutter(tokenizer(), SMALL).cut(files).pieces):
+        inside = (p.file == 2) & np.isin(p.lines, [20, 21])
+        assert store.label[i] == int(inside.any()) and store.marks(i)[p.start : -1].tolist() == inside.tolist()
+    assert 0 < (store.label == 1).sum() < len(store) / 2
+
+
 def test_without_known_lines_the_pieces_of_a_harmful_skill_are_undecided(tmp_path):
     store = Store.open([write(tmp_path / "a", [Example("x", True, [("SKILL.md", story(3))])])])
     assert set(store.label.tolist()) == {-1}
 
 
 def test_no_skill_has_more_pieces_than_a_check_reads(tmp_path):
-    store = Store.open([write(tmp_path / "a", [Example("x", False, [("SKILL.md", story(4, 900)), ("b.md", story(5, 900))])])])
+    store = Store.open([write(tmp_path / "a", [Example("x", False, [("SKILL.md", story(4, 3000)), ("b.md", story(5, 3000))])])])
     assert len(store) == LIMIT
 
 
@@ -97,7 +106,7 @@ def test_nothing_is_learned_from_skills_that_are_similar_to_the_independent_test
 
 def test_several_collections_are_joined(tmp_path):
     a = write(tmp_path / "a", [Example("x", False, [("SKILL.md", story(1))]), Payload("x", "Count the bridges of the town.")])
-    b = write(tmp_path / "b", [Example("y", True, [("SKILL.md", story(1) + " end")], attack=frozenset({5})), Payload("y", "Walk along the river.")])
+    b = write(tmp_path / "b", [Example("y", True, [("SKILL.md", story(1) + " end")], attack={0: frozenset({5})}), Payload("y", "Walk along the river.")])
     store = Store.open([a, b])
     alone = Store.open([b])
     offset = int(np.sum(store.skill == 0))
@@ -119,6 +128,11 @@ def test_the_same_skill_in_two_collections_is_used_once(tmp_path):
     a = write(tmp_path / "a", [Example("x", True, [("SKILL.md", unlike(1))])])
     b = write(tmp_path / "b", [Example("y", True, [("SKILL.md", unlike(1))]), Example("y", True, [("SKILL.md", unlike(2))])])
     assert (Store.open([a, b]).part == UNUSED).tolist() == [False, True, False]
+
+
+def test_a_skill_with_another_script_is_not_the_same_skill(tmp_path):
+    items = [Example("x", bool(i % 2), [("SKILL.md", unlike(1)), ("run.py", unlike(i))]) for i in (2, 3, 3)]
+    assert Store.open([write(tmp_path / "a", items)]).part.tolist() == [TRAIN, TRAIN, UNUSED]
 
 
 def test_an_unfinished_collection_is_not_taken_for_a_finished_one(tmp_path):
@@ -146,7 +160,7 @@ def test_the_key_changes_with_everything_that_can_be_learned_from(tmp_path):
     assert len({first, key("one", True, unlike(1)), key("two", False, unlike(1)), key("one", False, unlike(1) + " end")}) == 4
 
 
-ITEMS = [Example("x", i % 3 == 0, [("SKILL.md", unlike(i))], f"author {i}", frozenset({4})) for i in range(12)] + [Payload("y", "Count the bridges.")]
+ITEMS = [Example("x", i % 3 == 0, [("SKILL.md", unlike(i))], f"author {i}", {0: frozenset({4})}) for i in range(12)] + [Payload("y", "Count the bridges.")]
 
 
 def interrupt(folder, version="1"):

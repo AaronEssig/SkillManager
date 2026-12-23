@@ -3,6 +3,7 @@ import path from 'node:path'
 import { Tokenizer } from '@huggingface/tokenizers'
 import { describe, expect, it } from 'vitest'
 import { Cutter, heading, lineEnds, passage, readable, type Layout, type TextFile } from '@shared/ai/pieces'
+import { BITS, numbers, Words } from '@shared/ai/words'
 import { decode } from '../src/main/ai/texts'
 
 /** Written by the training tool, see ai/tests/test_fixture.py. */
@@ -10,7 +11,16 @@ interface Fixture {
   layout: Layout
   limit: number
   tokenizer: object
-  skills: { name: string; files: TextFile[]; pieces: { file: number; start: number; ids: number[]; lines: number[] }[]; partial: boolean }[]
+  skills: {
+    name: string
+    files: TextFile[]
+    pieces: { file: number; start: number; ids: number[]; lines: number[] }[]
+    partial: boolean
+    /** Numbers of the words, and what the weights of the test say about them. */
+    words: number[]
+    score: number
+    place: [file: number, first: number, last: number]
+  }[]
   /** Path, content in base64, and its text or null if it is something else. */
   texts: [string, string, string | null][]
   headings: [string, string][]
@@ -25,6 +35,15 @@ describe('the app cuts skills exactly like the training tool', () => {
     const cut = cutter.cut(files, fixture.limit)
     expect(cut.pieces.map((p) => ({ file: p.file, start: p.start, ids: p.ids, lines: p.lines }))).toEqual(pieces)
     expect(cut.partial).toBe(partial)
+  })
+
+  it.each(fixture.skills.map((s) => [s.name, s] as const))('finds the same words: %s', (_name, { files, words, score, place }) => {
+    const { pieces } = cutter.cut(files, fixture.limit)
+    expect([...numbers(pieces)].sort((a, b) => a - b)).toEqual(words)
+    // The same weights as in the test of the training tool. They have no meaning.
+    const odd = new Words(Int8Array.from({ length: 1 << BITS }, (_, i) => ((i * 7919) % 255) - 127), 0.05)
+    expect(odd.score(pieces)).toBeCloseTo(score, 9)
+    expect(odd.place(pieces)).toEqual({ file: place[0], first: place[1], last: place[2] })
   })
 
   it('gets the same text out of a file', () => {

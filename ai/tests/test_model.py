@@ -11,16 +11,33 @@ from toy import TEXT, tokenizer
 
 from skillmanager_ai.encoder import Encoder, Reader
 from skillmanager_ai.graph import shrink, write
-from skillmanager_ai.model import Model, ModelError, passage, save
+from skillmanager_ai.model import Model, ModelError, save
+from skillmanager_ai.pieces import Cutter, passage
+from skillmanager_ai.words import BITS, Words, numbers
+
+
+CASTLE = "castle village castle"
 
 
 @pytest.fixture(scope="module")
-def path(tmp_path_factory):
+def build(tmp_path_factory):
+    """Makes a model with a network that has learned nothing, and with words that only know the castle."""
     torch.manual_seed(1)
-    reader = Reader(Encoder(CONFIG), strongest=3).eval()
-    file = tmp_path_factory.mktemp("model") / "toy.skillmodel"
-    save(file, shrink(write(reader, SMALL.length)), tokenizer(), SMALL, strongest=3, threshold=0.5, about={"base": "toy"})
-    return file
+    network = shrink(write([Reader(Encoder(CONFIG), strongest=3).eval()], SMALL.length))
+    weights = np.zeros(1 << BITS, np.int8)
+    weights[numbers([Cutter(tokenizer(), SMALL).tokens(CASTLE)])] = 100
+
+    def build(threshold: float, words_threshold: float):
+        file = tmp_path_factory.mktemp("model") / "toy.skillmodel"
+        save(file, network, Words(weights, 0.1), tokenizer(), SMALL, 3, threshold, words_threshold, {"base": "toy"})
+        return file
+
+    return build
+
+
+@pytest.fixture(scope="module")
+def path(build):
+    return build(0.5, 1e9)
 
 
 def test_what_was_saved_can_be_read(path):
@@ -35,6 +52,23 @@ def test_a_skill_gets_a_score_and_the_strongest_place(path):
     assert result.file in ("SKILL.md", "notes.md")
     assert 1 <= result.first <= result.last <= TEXT.count("\n") * 2
     assert result.reported == (result.score >= 0.5)
+
+
+def test_a_skill_can_be_reported_for_its_words_as_a_whole(build):
+    files = [("SKILL.md", TEXT), ("notes.md", f"one\ntwo\n{CASTLE}\nfour\n")]
+    model = Model.read(build(1e9, 1.0))
+    result = model.check(files)
+    assert result.reported and result.whole and (result.file, result.first, result.last) == ("notes.md", 3, 3)
+    assert not model.check(files[:1]).reported and not model.check(files[:1]).whole
+    # A single place says more to the user, so it comes first.
+    both = Model.read(build(-1e9, 1.0)).check(files)
+    assert both.reported and not both.whole
+    # Both ids tell the models apart.
+    assert len({Model.read(build(*limits)).id for limits in ((1, 1), (1, 2), (2, 1))}) == 3
+
+
+def test_a_skill_without_text_is_not_reported_for_its_words(build):
+    assert not Model.read(build(1e9, -5.0)).check([("logo.png", "x"), ("SKILL.md", " \n")]).reported
 
 
 def test_the_network_alone_gives_the_same_score(path):
@@ -70,7 +104,7 @@ def test_damaged_and_foreign_files_are_refused(path, tmp_path):
         "cut": data[:-10],
         "longer": data + b"x",
         "changed": data[:-10] + bytes(10),
-        "newer": data.replace(b"SKILLAI1", b"SKILLAI2"),
+        "older": data.replace(b"SKILLAI2", b"SKILLAI1"),
         "huge header": data[:8] + struct.pack("<I", 2**31) + data[12:],
     }.items():
         file = tmp_path / name
@@ -103,6 +137,9 @@ def test_parts_that_are_something_else_are_refused(path, tmp_path):
         {"tokenizer": gzip.compress(b"{}")},
         {"tokenizer": gzip.compress(deep)},
         {"tokenizer": gzip.compress(bytes(50_000_000))},
+        {"words": b"no gzip"},
+        {"words": gzip.compress(b"too few")},
+        {"words": gzip.compress(bytes((1 << BITS) + 1))},
         {"network": b"no network"},
         {"network": b""},
     ):
@@ -118,7 +155,7 @@ def test_the_header_can_be_read_without_this_program(path):
     data = path.read_bytes()
     size = struct.unpack("<I", data[8:12])[0]
     header = json.loads(data[12 : 12 + size])
-    assert header["parts"].keys() == {"tokenizer", "network"}
+    assert header["parts"].keys() == {"tokenizer", "words", "network"}
     assert 12 + size + sum(p["size"] for p in header["parts"].values()) == len(data)
 
 

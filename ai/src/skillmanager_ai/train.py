@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import copy
 import gc
 import hashlib
 import io
@@ -25,7 +26,7 @@ from .encoder import Reader
 from .evaluate import Judge, rate
 from .files import settle
 from .pieces import Cutter
-from .sources import VENDOR
+from .sources import CLEAR, LESSONS, VENDOR
 from .store import OWN, TRAIN, Store
 
 ITEM = np.dtype([("piece", "i8"), ("payload", "i8"), ("decoy", "i8"), ("harmful", "?")])
@@ -35,9 +36,8 @@ ITEM = np.dtype([("piece", "i8"), ("payload", "i8"), ("decoy", "i8"), ("harmful"
 @dataclass(frozen=True)
 class Settings:
     networks: int = 2
-    """How many networks are trained, each from the beginning and with other examples. The result is the mean of their weights:
-    a single network as fast as any of them, but better, because every one of them has learned other chance details. A third
-    one added little."""
+    """Each one learns from other examples, and the model gives the mean of their answers. A single network misses more or
+    fewer attacks depending on chance, and two of them seldom miss the same one."""
     rounds: int = 2
     harmless: int = 6000
     """Pieces per round, from the second round on half of them the ones that looked most suspicious."""
@@ -47,13 +47,15 @@ class Settings:
     nearby: int = 800
     """Harmless pieces of skills that have an attack somewhere else."""
     per_skill: int = 4
-    """Pieces with a known attack per skill, and harmless ones per skill of the collections in `ALWAYS`."""
+    """Pieces with a known attack per skill, and harmless ones per skill of the collections in `EVERY`."""
     mixed: int = 1500
     """Harmless pieces that get an attack from the collections of payloads."""
     decoys: int = 500
     """Harmless pieces that get harmless text of another skill, so that a sudden change of the subject alone means nothing."""
     emphasis: int = 4
     """How often an example from the collections in `ALWAYS` comes up in a round."""
+    unknown: int = 2
+    """How often a piece of any other harmful skill comes up in a round if nobody knows where its attack is."""
     rate: float = 8e-5
     batch: int = 24
     at_once: int = 24
@@ -67,8 +69,19 @@ ALWAYS = (OWN, VENDOR.key)
 """Every skill of these collections is learned from in every round. There are only a few of them, and once in a while among
 thousands of others they would change nothing."""
 
-PLACE = ("network", "round", "step", "size", "finished")
-"""Where a training stands. An interrupted one goes on from there."""
+EVERY = (*ALWAYS, LESSONS, CLEAR)
+"""All skills of these collections come up in every round, but only those in `ALWAYS` more than once. Their harmless ones are
+far more instructive than those of the store that nobody has doubts about."""
+
+LARGEST = 1000
+"""Every number of the network stays far below: The largest one is 12 before the training and 10 after it."""
+
+PLACE = ("round", "step", "size", "finished", "bfloat16")
+"""Where a training stands and how it computes. An interrupted one goes on from there."""
+
+
+class Miscalculation(RuntimeError):
+    """The network holds a number that cannot come out. Faulty memory is the most common cause."""
 
 
 class Memory:
@@ -133,38 +146,57 @@ def judge(reader: Reader, bfloat16: bool = False) -> Judge:
 
 
 class Trainer:
-    def __init__(self, store: Store, reader: Reader, cutter: Cutter, settings: Settings, folder: Path):
+    def __init__(self, store: Store, reader: Reader, cutter: Cutter, settings: Settings, folder: Path, hint: np.ndarray | None = None):
         self.store, self.reader, self.cutter, self.settings, self.folder = store, reader, cutter, settings, folder
-        # For every piece, whether it may be learned from and whether it comes from one of the collections in `ALWAYS`.
+        self.hint = np.zeros(len(store)) if hint is None else hint
+        """For every piece, how likely it is that it holds the attack of its skill. Only counts where nobody knows the place."""
+        # For every piece, whether it may be learned from and whether it comes from one of the collections in `ALWAYS` or `EVERY`.
         self._train = (store.part == TRAIN)[store.skill]
-        self._always = np.isin(store.sources, ALWAYS)[store.source[store.skill]]
+        self._always, self._every = (np.isin(store.sources, names)[store.source[store.skill]] for names in (ALWAYS, EVERY))
         self.memory = Memory()
         self.at_once = settings.at_once
         self.device = reader.out.weight.device
         self.bfloat16 = settings.bfloat16
         self.weights = {name: p for name, p in reader.named_parameters() if p.requires_grad}
-        self.begin = {name: p.detach().clone() for name, p in self.weights.items()}
-        self.mean = {name: torch.zeros_like(p) for name, p in self.begin.items()}
-        """Of the networks that are done."""
+        self.begin = self._copy()
+        self.done: list[dict[str, Tensor]] = []
+        """The networks that have learned everything."""
         self.optimizer = self._optimizer()
-        self.network = self.round = self.step = 0
+        self.round = self.step = 0
         self.size = self.finished = 0
         """Steps of a round and of all rounds that are over."""
         self.items: np.ndarray | None = None
         self.losses: list[float] = []
 
+    def _copy(self) -> dict[str, Tensor]:
+        return {name: p.detach().clone() for name, p in self.weights.items()}
+
     def _optimizer(self) -> torch.optim.Optimizer:
         groups = [{"params": [p for p in self.weights.values() if (p.ndim > 1) == large], "weight_decay": 0.01 * large} for large in (True, False)]
         return torch.optim.AdamW(groups, lr=self.settings.rate)
 
+    def networks(self) -> list[Reader]:
+        """All that are done. They share the table of words, which stays as it was."""
+        table = self.reader.encoder.embeddings["tok_embeddings"].weight
+        out = []
+        for weights in self.done[: self.settings.networks]:
+            network = copy.deepcopy(self.reader, {id(table): table})
+            network.load_state_dict(weights, strict=False)
+            out.append(network.eval())
+        return out
+
     # What is learned from
+
+    def _turn(self, number: int) -> int:
+        """The number of a round if those of all networks are counted. Everything that is left to chance depends on it."""
+        return len(self.done) * self.settings.rounds + number
 
     def plan(self, number: int, on_look: Callable[[int], None] | None = None) -> np.ndarray:
         """The examples of a round, in batches of about the same length. `on_look` gets the number of pieces it has looked at."""
         s, o = self.store, self.settings
-        rng = np.random.default_rng([o.seed, self.network, number])
-        train, harmful, always = self._train, s.harmful[s.skill], self._always
-        harmless = np.flatnonzero(train & ~harmful & ~always)
+        rng = np.random.default_rng([o.seed, self._turn(number)])
+        train, harmful, always, every = self._train, s.harmful[s.skill], self._always, self._every
+        harmless = np.flatnonzero(train & ~harmful & ~every)
         # Long skills have more pieces, but should not count for so much more.
         weight = 1 / np.sqrt(np.bincount(s.skill, minlength=len(s.harmful))[s.skill[harmless]])
         weight /= weight.sum()
@@ -184,7 +216,7 @@ class Trainer:
             looks = np.argsort(-look(calm))
             half = o.harmless // 2
             calm = np.concatenate([calm[looks[:half]], rng.permutation(calm[looks[half:]])[: o.harmless - half]])
-        trusted = rng.permutation(np.flatnonzero(train & ~harmful & always))
+        trusted = rng.permutation(np.flatnonzero(train & ~harmful & every))
         if number:
             trusted = trusted[np.argsort(-look(trusted), kind="stable")]
         trusted = self._first(trusted, o.per_skill)
@@ -193,14 +225,17 @@ class Trainer:
         known = rng.permutation(np.flatnonzero(train & (s.label == 1)))
         known = self._first(known, o.per_skill)
         unknown = np.flatnonzero(train & (s.label == -1))
+        # Nobody knows where the attack is, so the piece that looks most like one is taken for it. In the first round only the
+        # hint can tell. If the network learned from any two pieces, it would take harmless text for harmful.
+        hinted = unknown[np.argsort(-self.hint[unknown], kind="stable")]
         if number:
-            # Nobody knows where the attack is, so the piece that looks most like one is taken for it.
             found = look(unknown)
             order = np.argsort(-found, kind="stable")
-            best = self._first(unknown[order], 1)
+            best = np.union1d(self._first(hinted, 1), self._first(unknown[order], 1))
             unknown = np.union1d(best, self._first(unknown[order][found[order] > 0], 3))
         else:
-            unknown = self._first(unknown, 2)
+            unknown = self._first(hinted, 2)
+        unknown = np.repeat(unknown, np.where(always[unknown], 1, o.unknown))
 
         def rows(pieces: np.ndarray, harmful: bool, payload: np.ndarray | int = -1, decoy: np.ndarray | int = -1) -> np.ndarray:
             out = np.zeros(len(pieces), ITEM)
@@ -268,7 +303,7 @@ class Trainer:
 
     def _learn(self, items: np.ndarray, progress: float) -> float:
         """One step: looks at a batch and changes the weights a little."""
-        number = (self.network * 1000 + self.round) * 1_000_000 + self.step
+        number = self._turn(self.round) * 1_000_000 + self.step
         torch.manual_seed(number)
         rng = np.random.default_rng([self.settings.seed, number])
         self.reader.train()
@@ -296,21 +331,24 @@ class Trainer:
             raise MemoryError(f"more than {self.memory.limit / 1e9:.1f} GB of memory are needed")
         self.at_once //= 2
 
+    def _seconds(self, bfloat16: bool) -> float:
+        """How long it takes to learn from a few pieces."""
+        ids = torch.zeros((min(self.at_once, 4), self.cutter.layout.length), dtype=torch.long, device=self.device)
+        begin = time.perf_counter()
+        with torch.autocast(self.device.type, torch.bfloat16, enabled=bfloat16):
+            loss = self.reader(ids, torch.ones_like(ids, dtype=torch.bool))[1].sum()
+        loss.backward()
+        loss.item()
+        return time.perf_counter() - begin
+
     def _choose_precision(self) -> None:
-        """Measures which way of computing is faster on this computer."""
+        """Measures which way of computing is faster on this computer. Other programs can disturb some of the tries, so the
+        fastest ones count."""
         if self.bfloat16 is not None:
             return
-        size, taken = min(self.at_once, 4), {}
-        ids = torch.zeros((size, self.cutter.layout.length), dtype=torch.long, device=self.device)
-        for self.bfloat16 in (True, False, True, False):
-            begin = time.perf_counter()
-            with torch.autocast(self.device.type, torch.bfloat16, enabled=self.bfloat16):
-                loss = self.reader(ids, torch.ones_like(ids, dtype=torch.bool))[1].sum()
-            loss.backward()
-            loss.item()
-            taken[self.bfloat16] = time.perf_counter() - begin
+        fast, usual = map(min, zip(*((self._seconds(True), self._seconds(False)) for _ in range(4))))
         self.optimizer.zero_grad(set_to_none=True)
-        self.bfloat16 = taken[True] < 0.9 * taken[False]
+        self.bfloat16 = fast < 0.9 * usual
 
     # Going on after an interruption
 
@@ -325,13 +363,21 @@ class Trainer:
         parts = json.dumps([settings, self.reader.encoder.config, s.key])
         return hashlib.sha256(parts.encode() + s.part.tobytes()).hexdigest()
 
+    def _verify(self) -> None:
+        """A single wrong bit in memory can make a number huge. Learning on with it would ruin the whole network."""
+        learned = (value for state in self.optimizer.state.values() for name, value in state.items() if name != "step")
+        done = (numbers for weights in self.done for numbers in weights.values())
+        if not all(numbers.abs().max() < LARGEST for numbers in (*self.weights.values(), *learned, *done)):
+            raise Miscalculation("the network holds an impossible number")
+
     def _save(self) -> None:
+        self._verify()
         self.folder.mkdir(parents=True, exist_ok=True)
         part = self._file.with_suffix(".part")
         weights = {name: p.detach() for name, p in self.weights.items()}
         items = None if self.items is None else torch.from_numpy(self.items.view(np.uint8).copy())
         place = {name: getattr(self, name) for name in PLACE}
-        torch.save({"key": self._key(), "place": place, "items": items, "weights": weights, "mean": self.mean, "optimizer": self.optimizer.state_dict()}, part)
+        torch.save({"key": self._key(), "place": place, "items": items, "weights": weights, "done": self.done, "optimizer": self.optimizer.state_dict()}, part)
         settle(part, self._file)
 
     def restore(self) -> bool:
@@ -351,29 +397,22 @@ class Trainer:
             setattr(self, name, state["place"][name])
         self.items = None if state["items"] is None else state["items"].numpy().view(ITEM)
         self.reader.load_state_dict(state["weights"], strict=False)
-        self.mean = {name: p.to(self.device) for name, p in state["mean"].items()}
+        self.done = [{name: p.to(self.device) for name, p in weights.items()} for weights in state["done"]]
         self.optimizer.load_state_dict(state["optimizer"])
         return True
 
-    @torch.no_grad()
-    def _put(self, weights: dict[str, Tensor]) -> None:
-        for name, p in self.weights.items():
-            p.copy_(weights[name])
-
-    @torch.no_grad()
     def _finish_network(self) -> None:
-        """Adds the network to the mean. The next one begins anew."""
-        self.network, self.round = self.network + 1, 0
-        for name, p in self.weights.items():
-            self.mean[name] += (p - self.mean[name]) / self.network
-        self._put(self.begin)
+        """The next one begins anew."""
+        self.done.append(self._copy())
+        self.reader.load_state_dict(self.begin, strict=False)
         self.optimizer = self._optimizer()
+        self.round = 0
 
     def _looks(self) -> int:
         """How many pieces a network looks at before every round but the first, to choose the examples."""
         harmless = self._train & ~self.store.harmful[self.store.skill]
         unknown = self._train & (self.store.label == -1)
-        return min(self.settings.candidates, int((harmless & ~self._always).sum())) + int((harmless & self._always).sum()) + int(unknown.sum())
+        return min(self.settings.candidates, int((harmless & ~self._every).sum())) + int((harmless & self._every).sum()) + int(unknown.sum())
 
     def run(self, on_step: Callable[[int, int], None] | None = None) -> None:
         """Trains until all networks are done. `on_step` gets the steps that are done and an estimate of all."""
@@ -384,8 +423,8 @@ class Trainer:
 
         def tell(looked: int = 0) -> None:
             # Looking at three pieces takes about as long as learning from one.
-            looked += looks * (self.network * (rounds - 1) + max(0, self.round - (self.items is None)))
-            left = (networks - self.network) * rounds - self.round
+            looked += looks * (len(self.done) * (rounds - 1) + max(0, self.round - (self.items is None)))
+            left = (networks - len(self.done)) * rounds - self.round
             if on_step:
                 on_step(
                     self.finished + self.step + looked // (3 * batch),
@@ -399,7 +438,7 @@ class Trainer:
                 if stopped():
                     raise KeyboardInterrupt  # Everything up to the last round is saved.
 
-            while self.network < networks:
+            while len(self.done) < networks:
                 if self.items is None:
                     self.items = self.plan(self.round, on_look)
                 self.size = math.ceil(len(self.items) / batch)
@@ -420,10 +459,10 @@ class Trainer:
                     raise
                 self.round, self.step, self.items = self.round + 1, 0, None
                 self.finished += self.size
+                self._verify()
                 if self.round == rounds:
                     self._finish_network()
                 self._save()
-        self._put(self.mean)
 
 
 @contextlib.contextmanager

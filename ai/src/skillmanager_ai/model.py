@@ -1,9 +1,10 @@
 """The finished model: one file that this program and SkillManager can read.
 
-    8 bytes    SKILLAI1
+    8 bytes    SKILLAI2
     4 bytes    size of the header, little endian
-    header     JSON: where the model comes from, how to cut the skills, threshold, measured results, sizes and checksums of the parts
+    header     JSON: where the model comes from, how to cut the skills, thresholds, measured results, sizes and checksums of the parts
     tokenizer  JSON, compressed with gzip
+    words      how much every word speaks for a harmful skill, a signed byte each, compressed with gzip
     network    ONNX
 
 Reading such a file runs no code from it.
@@ -27,9 +28,10 @@ from tokenizers import Tokenizer
 
 from . import __version__
 from .files import settle
-from .pieces import LIMIT, Cutter, File, Layout
+from .pieces import LIMIT, Cutter, File, Layout, passage
+from .words import BITS, Words, numbers
 
-MAGIC = b"SKILLAI1"
+MAGIC = b"SKILLAI2"
 NOTHING = -30.0
 """The score of a skill without any text."""
 LARGEST = 20_000_000
@@ -49,32 +51,33 @@ class Result(NamedTuple):
     first: int = 0
     last: int = 0
     """The lines that look most like an attack, if the skill is reported."""
+    whole: bool = False
+    """It is reported for the words of all its files. The lines are those that say the most, but there may be nothing wrong
+    with them alone."""
 
 
-def passage(tokens: np.ndarray, lines: np.ndarray) -> tuple[int, int]:
-    """The line with the strongest token and the lines around it that are at least half as strong."""
-    names = np.unique(lines)
-    strength = np.array([tokens[lines == n].max() for n in names])
-    best = int(strength.argmax())
-    enough = strength[best] / 2 if strength[best] > 0 else np.inf
-    first = last = best
-    while first > 0 and strength[first - 1] >= enough:
-        first -= 1
-    while last < len(names) - 1 and strength[last + 1] >= enough:
-        last += 1
-    return int(names[first]), int(names[last])
-
-
-def save(path: Path, network: bytes, tokenizer: Tokenizer, layout: Layout, strongest: int, threshold: float, about: dict) -> None:
-    parts = {"tokenizer": gzip.compress(tokenizer.to_str().encode(), mtime=0), "network": network}
+def save(
+    path: Path,
+    network: bytes,
+    words: Words,
+    tokenizer: Tokenizer,
+    layout: Layout,
+    strongest: int,
+    threshold: float,
+    words_threshold: float,
+    about: dict,
+    limit: int = LIMIT,
+) -> None:
+    parts = {name: gzip.compress(data, mtime=0) for name, data in (("tokenizer", tokenizer.to_str().encode()), ("words", words.weights.tobytes()))} | {"network": network}
+    limits = {"threshold": threshold, "words": {"scale": words.scale, "threshold": words_threshold}}
     header = {
-        "id": hashlib.sha256(b"".join(parts.values()) + repr(threshold).encode()).hexdigest()[:16],
+        "id": hashlib.sha256(b"".join(parts.values()) + repr(limits).encode()).hexdigest()[:16],
         "created": datetime.date.today().isoformat(),
         "tool": __version__,
         "layout": asdict(layout),
-        "limit": LIMIT,
+        "limit": limit,
         "strongest": strongest,
-        "threshold": threshold,
+        **limits,
         **about,
         "parts": {name: {"size": len(data), "sha256": hashlib.sha256(data).hexdigest()} for name, data in parts.items()},
     }
@@ -85,8 +88,16 @@ def save(path: Path, network: bytes, tokenizer: Tokenizer, layout: Layout, stron
     settle(part, path)
 
 
+def _unpack(data: bytes, most: int) -> bytes:
+    with gzip.open(io.BytesIO(data)) as file:
+        out = file.read(most + 1)
+    if len(out) > most:
+        raise ValueError("too large")
+    return out
+
+
 class Network:
-    """The network as it is in the file."""
+    """The graph as it is in the file. It gives the mean of the answers of all networks."""
 
     def __init__(self, data: bytes, strongest: int):
         import onnxruntime
@@ -112,17 +123,18 @@ class Network:
 
 
 class Model:
-    def __init__(self, about: dict, tokenizer: bytes, network: bytes):
+    def __init__(self, about: dict, tokenizer: bytes, words: bytes, network: bytes):
         self.about = about
         self.id: str = about["id"]
         self.layout = Layout(**about["layout"])
         self.threshold = float(about["threshold"])
         self.limit = int(about["limit"])
-        with gzip.open(io.BytesIO(tokenizer)) as file:
-            vocabulary = file.read(LARGEST + 1)
-        if len(vocabulary) > LARGEST:
-            raise ValueError("too large")
-        self.cutter = Cutter(Tokenizer.from_str(vocabulary.decode()), self.layout)
+        weights = _unpack(words, 1 << BITS)
+        if len(weights) < 1 << BITS:
+            raise ValueError("too small")
+        self.cutter = Cutter(Tokenizer.from_str(_unpack(tokenizer, LARGEST).decode()), self.layout)
+        self.words = Words(np.frombuffer(weights, np.int8), float(about["words"]["scale"]))
+        self.words_threshold = float(about["words"]["threshold"])
         self.network = Network(network, int(about["strongest"]))
 
     @classmethod
@@ -134,7 +146,7 @@ class Model:
             size = struct.unpack("<I", data[8:12])[0]
             about = json.loads(data[12 : 12 + size])
             at, parts = 12 + size, []
-            for name in ("tokenizer", "network"):
+            for name in ("tokenizer", "words", "network"):
                 part = data[at : at + about["parts"][name]["size"]]
                 if hashlib.sha256(part).hexdigest() != about["parts"][name]["sha256"]:
                     raise ModelError(f"{path.name} is damaged")
@@ -158,7 +170,12 @@ class Model:
                 score = self.network.strength(tokens)
                 if score > best:
                     best, where = score, (piece, tokens[piece.start : -1])
-        if where is None or best < self.threshold:
-            return Result(max(best, NOTHING), False, partial)
-        piece, tokens = where
-        return Result(best, True, partial, files[piece.file][0], *passage(tokens, piece.lines))
+        if where is None:
+            return Result(NOTHING, False, partial)
+        if best >= self.threshold:
+            piece, tokens = where
+            return Result(best, True, partial, files[piece.file][0], *passage(tokens, piece.lines))
+        if self.words.score(numbers(p.text for p in pieces)) < self.words_threshold:
+            return Result(best, False, partial)
+        place = self.words.place(pieces)
+        return Result(best, True, partial, files[place.file][0], place.first, place.last, True)

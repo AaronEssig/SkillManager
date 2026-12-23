@@ -23,7 +23,7 @@ const checks = new CheckRunner(() => startChecks({ resourceLimits: { maxOldGener
  * gigabyte, so it does not stay in memory. One that needs far more ends only
  * this thread and not the app.
  */
-const ai = new ThreadRunner<AiRequest, AiCheck>(() => startAi({ resourceLimits: { maxOldGenerationSizeMb: 1500 } }), { timeoutMs: 5 * 60_000, idleMs: 30_000 })
+const ai = new ThreadRunner<AiRequest, AiCheck>(() => startAi({ resourceLimits: { maxOldGenerationSizeMb: 1500 } }), { timeoutMs: 10 * 60_000, idleMs: 30_000 })
 
 const service = new SkillManagerService({
   userDataDir: app.getPath('userData'),

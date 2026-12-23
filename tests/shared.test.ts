@@ -287,6 +287,9 @@ describe('export', () => {
     const r = { alpha: checked('alpha', [], { ai }) }
     expect(toRow(skills[0], r.alpha)).toMatchObject({ status: 'caution', points: 3, reasons: 'ai strong (SKILL.md:12–14)' })
     expect(exportContent('markdown', [skills[0]], r, '2026-01-01')).toContain('- **Strong sign** looks like an attack to the AI model, `SKILL.md:12–14`')
+    const whole = { alpha: checked('alpha', [], { ai: { ...ai, whole: true } }) }
+    expect(toRow(skills[0], whole.alpha)).toMatchObject({ status: 'caution', reasons: 'ai-whole strong (SKILL.md:12–14)' })
+    expect(exportContent('markdown', [skills[0]], whole, '2026-01-01')).toContain('- **Strong sign** resembles harmful skills as a whole to the AI model, `SKILL.md:12–14`')
   })
 
   it('leaves files out that the own checks have read', () => {

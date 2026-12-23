@@ -1,5 +1,6 @@
 import { useState, type ReactElement } from 'react'
-import { securityStatus } from '@shared/filters'
+import type { ReviewedHashes } from '@shared/coverage'
+import { missedByAi, securityStatus } from '@shared/filters'
 import type { ScanResult, Skill } from '@shared/types'
 import { placeName, type Reason, type ReasonPlace, type Verdict } from '@shared/verdict'
 import { useT, type MessageKey } from '../i18n'
@@ -7,12 +8,12 @@ import { useStore } from '../store'
 
 const FIRST_PLACES = 4
 
-function summaryKey(verdict: Verdict, status: string, aboutSecurity: boolean): MessageKey {
+function summaryKey(verdict: Verdict, result: ScanResult, reviewed: ReviewedHashes): MessageKey {
   if (verdict.status === 'danger') return 'why.danger'
   if (verdict.status === 'caution') return 'why.caution'
-  if (status === 'unverified') return 'why.noneUnread'
+  if (securityStatus(result, reviewed) === 'unverified') return missedByAi(result) ? 'why.noneAi' : 'why.noneUnread'
   if (verdict.reasons.length === 0) return 'why.none'
-  return aboutSecurity ? 'why.security' : 'why.weakOnly'
+  return result.checks?.aboutSecurity ? 'why.security' : 'why.weakOnly'
 }
 
 /** Why a skill got its verdict: what was found, how much it says, and where. */
@@ -22,7 +23,7 @@ export function Reasons({ skill, result, verdict }: { skill: Skill; result: Scan
   return (
     <section className="reasons" aria-labelledby="reasons-title">
       <h3 id="reasons-title">{t('why.title')}</h3>
-      <p className="muted">{t(summaryKey(verdict, securityStatus(result, reviewed), !!result.checks?.aboutSecurity))}</p>
+      <p className="muted">{t(summaryKey(verdict, result, reviewed))}</p>
       {verdict.reasons.length > 0 && (
         <ul className="reason-list">
           {verdict.reasons.map((r) => (

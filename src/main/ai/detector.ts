@@ -46,12 +46,21 @@ export class Detector {
       })
     }
     const partial = unread || tooLong
-    const result: AiCheck = { model: this.model.info.id, score: Math.max(best, NOTHING), reported: best >= this.model.threshold, ...(partial && { partial }) }
-    if (!where || !result.reported) return result
-    const [file, text] = files[where.piece.file]
-    const [first, last] = passage(where.tokens, where.piece.lines)
+    const result: AiCheck = { model: this.model.info.id, score: Math.max(best, NOTHING), reported: false, ...(partial && { partial }) }
+    if (!where) return result
+    let place: { file: number; first: number; last: number }
+    const whole = best < this.model.threshold
+    if (whole) {
+      if (this.model.words.score(pieces) < this.model.wordsThreshold) return result
+      place = this.model.words.place(pieces)
+    } else {
+      const [first, last] = passage(where.tokens, where.piece.lines)
+      place = { file: where.piece.file, first, last }
+    }
+    const { first, last } = place
+    const [file, text] = files[place.file]
     const snippet = text.split('\n').slice(first - 1, last).join('\n').trim().slice(0, MAX_SNIPPET)
-    return { ...result, file, first, last, snippet }
+    return { ...result, reported: true, ...(whole && { whole }), file, first, last, snippet }
   }
 
   /** The strength of every token. */

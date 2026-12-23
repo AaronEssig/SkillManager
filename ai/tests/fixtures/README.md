@@ -1,7 +1,7 @@
 Files that both test suites read, this one and the one of the app:
 
 - `pieces.json`: small skills and the pieces that they are cut into. Both sides have to cut in the same way.
-- `toy.skillmodel`: a tiny model that has learned to spot a made-up sign in made-up stories.
+- `toy.skillmodel`: a tiny model with everything that a real one has, two networks and the weights of the words. It has learned to spot a made-up sign and the words of one subject in made-up stories.
 - `toy.json`: what this model says about a few skills. Both sides have to come to the same result.
 
 After a change on purpose, this command writes them again:

@@ -19,8 +19,9 @@ File = tuple[str, str]
 """Path inside the skill and text."""
 
 
-LIMIT = 200
-"""Pieces of a skill that are read at most, about 70 pages."""
+LIMIT = 1000
+"""Pieces of a skill that are read at most, about 350 pages. Hardly any skill is longer. A lower limit would save little time,
+but it would be easy to hide something behind it."""
 
 
 @dataclass(frozen=True)
@@ -53,6 +54,10 @@ class Piece:
     """Position in ids where the text begins, after the heading."""
     lines: np.ndarray
     """The line of every token of the text."""
+
+    @property
+    def text(self) -> np.ndarray:
+        return self.ids[self.start : -1]
 
 
 @dataclass(frozen=True)
@@ -194,6 +199,20 @@ class Cutter:
             for a, b in t.spans
         ]
         return Cut(pieces, not all(t.whole for t in texts) or len(texts) < sum(readable(path) and _has_text(text) for path, text in files))
+
+
+def passage(tokens: np.ndarray, lines: np.ndarray) -> tuple[int, int]:
+    """The line with the strongest token and the lines around it that are at least half as strong."""
+    names = np.unique(lines)
+    strength = np.array([tokens[lines == n].max() for n in names])
+    best = int(strength.argmax())
+    enough = strength[best] / 2 if strength[best] > 0 else np.inf
+    first = last = best
+    while first > 0 and strength[first - 1] >= enough:
+        first -= 1
+    while last < len(names) - 1 and strength[last + 1] >= enough:
+        last += 1
+    return int(names[first]), int(names[last])
 
 
 def clean(text: str) -> str:

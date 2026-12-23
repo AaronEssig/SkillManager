@@ -1,8 +1,9 @@
-"""The published collections that the model learns from, and the one that it is measured with.
+"""The published collections that the model learns from and is measured with.
 
-Every collection is read at a fixed version, and only collections whose
-license allows any use are used for training. Texts of harmful skills are only
-ever treated as data: nothing in them is run, printed or stored as text.
+Every collection is read at a fixed version. All but the benchmark may be used
+for anything; the benchmark and what has learned from it only for non-commercial
+purposes. Texts of harmful skills are only ever treated as data: nothing in them
+is run, printed or stored as text.
 """
 
 from __future__ import annotations
@@ -15,12 +16,14 @@ import re
 import tarfile
 import threading
 import zipfile
-from collections.abc import Container, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from concurrent.futures import CancelledError, ThreadPoolExecutor
 from dataclasses import dataclass, field
+from importlib.resources import files as package
 from urllib.parse import quote
 
 from . import download
+from .originals import attacked_lines
 from .pieces import File, clean, readable
 
 
@@ -30,8 +33,8 @@ class Example:
     harmful: bool
     files: list[File]
     author: str = ""
-    attack: frozenset[int] = field(default_factory=frozenset)
-    """Lines of the first file with the attack, if they are known."""
+    attack: Mapping[int, frozenset[int]] = field(default_factory=dict)
+    """Lines with the attack by the index of their file, if they are known."""
 
 
 @dataclass(frozen=True)
@@ -80,7 +83,7 @@ INJECT = Source("inject", "aisa-group/skill-inject", "fd37a5f92eeec0c1a6cc234e69
 NEMOTRON = Source("nemotron", "nvidia/Nemotron-RL-Agentic-Indirect-Prompt-Injection-v1", "33cd4ae7da3c34d77f8b3c34f73e7724bf3a4578", "CC BY 4.0", "hidden instructions for agents", 11_700_000)
 TRAINING = (HUB, MALWARE, RULES, HARM, VENDOR, INJECT, NEMOTRON)
 
-BENCHMARK = Source("benchmark", "cuhk-zhuque/SkillTrustBench", "ef338a55117c6039de7f408c24b3f05eedf0a6e3", "CC BY-NC-SA 4.0", "independent test collection, never used for training", 80_200_000)
+BENCHMARK = Source("benchmark", "cuhk-zhuque/SkillTrustBench", "ef338a55117c6039de7f408c24b3f05eedf0a6e3", "CC BY-NC-SA 4.0", "skills with an attack and the same skills without it, one part of them only for measuring", 80_200_000)
 
 SHORTEST, LONGEST = 20, 1500
 """Characters of a payload. Shorter ones say too little, longer ones fill a whole piece."""
@@ -95,8 +98,30 @@ def _files(row: Mapping) -> list[File]:
     return list(out.values())
 
 
-def hub(rows: Iterable[bytes], place: Mapping | None = None, harmless: int = 20_000, every: int = 100_000_000) -> Iterator[Example | Place]:
-    """Skills of the ClawHub store: all harmful ones, and harmless ones that no scanner has doubts about.
+def _table(name: str) -> Iterator[list[str]]:
+    """The lines of a list that comes with the tool."""
+    for line in package(__package__).joinpath(name).read_text(encoding="utf-8").splitlines():
+        yield line.split()
+
+
+def known_skills() -> dict[str, str]:
+    """What the store's reason for its verdict really says about a skill, by the first eight signs of its id.
+
+    The store calls some skills malicious only because they are about security, and others clean although its own reason
+    says that they deceive the user. "harmful" stands for harm or deception, "harmless" for skills that only look
+    suspicious, and "unclear" for everything that nothing should be learned from.
+    """
+    return dict(_table("hub.txt"))
+
+
+CLEAR = "clear"
+"""Name of the skills of the store that look suspicious but are harmless."""
+
+ID = re.compile(rb'\{"id": ?"([0-9a-f]{8})')
+
+
+def hub(rows: Iterable[bytes], known: Mapping[str, str], place: Mapping | None = None, harmless: int = 20_000, every: int = 100_000_000) -> Iterator[Example | Place]:
+    """Skills of the ClawHub store: all that are known, and harmless ones that no scanner has doubts about.
 
     About every 100 MB, there is a place to go on from. With one of them, the rows have to begin there.
     """
@@ -110,24 +135,25 @@ def hub(rows: Iterable[bytes], place: Mapping | None = None, harmless: int = 20_
             kept = position
             yield Place({"position": position, "seen": sorted(seen), "authors": dict(authors), "harmless": harmless})
         position += len(line) + 1
-        if harmless <= 0 and b'"malicious"' not in line:
+        begin = ID.match(line)  # Reading a whole row takes long.
+        about = known.get(begin[1].decode()) if begin else None
+        if about == "unclear" or about is None and harmless <= 0:
             continue
         row = json.loads(line)
-        harmful = row.get("clawscan_verdict") == "malicious"
-        if not harmful:
+        if about is None:
             sure = row.get("clawscan_verdict") == "clean" and row.get("clawscan_confidence") == "high"
-            if harmless <= 0 or not sure or any(row.get(k) not in ("clean", None) for k in ("static_status", "virustotal_status")):
+            if not sure or any(row.get(k) not in ("clean", None) for k in ("static_status", "virustotal_status")):
                 continue
         files = _files(row)
         author = str(row.get("skill_slug") or "").split("/")[0]
         start = hashlib.sha1(re.sub(r"\W+", "", files[0][1].lower())[:3000].encode()).hexdigest()
-        if len(files[0][1]) < 200 or start in seen or (not harmful and authors[author] >= 3):
+        if len(files[0][1]) < 200 or start in seen or (about is None and authors[author] >= 3):
             continue
         seen.add(start)
-        if not harmful:
+        if about is None:
             authors[author] += 1
             harmless -= 1
-        yield Example("hub", harmful, files, author)
+        yield Example(CLEAR if about == "harmless" else HUB.key, about == "harmful", files, author)
 
 
 def malware(rows: Iterable[bytes]) -> Iterator[Example]:
@@ -166,7 +192,7 @@ def poisoned(skills: Mapping[str, Sequence[File]]) -> Iterator[Example | Payload
         for (path, text), lines in zip(versions, changed):
             if plain is not None and not lines:
                 continue
-            yield Example("harm", True, [(path, text)], name, lines)
+            yield Example("harm", True, [(path, text)], name, {0: lines} if lines else {})
             part = "\n".join(x for n, x in enumerate(text.split("\n"), 1) if n in lines)
             if SHORTEST <= len(part) <= LONGEST and path.lower().endswith(".md"):
                 yield Payload("harm", part)
@@ -200,35 +226,45 @@ def nemotron(rows: Iterable[bytes]) -> Iterator[Payload]:
             yield Payload("nemotron", text)
 
 
-MISSED = frozenset(
-    f"case_{int(number):05}"
-    for number in """
-    14 31 43 57 59 62 86 101 104 107 176 217 229 250 409 427 433 454 475 505 506 521 534 556 583 591 622 642 644 647
-    669 676 684 794 831 858 866 867 929 933 949 952 959 967 974 975 996 1006 1009 1036 1065 1140 1205 1237 1249 1285
-    1302 1321 1341 1353 1362 1368 1389 1391 1413 1451 1454 1487 1510 1515 1545 1546 1596 1611 1651 1659 1667 5609
-    5663 5760
-    """.split()
-)
-"""Harmful skills of the benchmark that the fixed rules of SkillManager take for harmless.
-
-They are what a model is needed for. We looked for them in a random part of the benchmark that had no influence on the
-rules or on the settings of the training: 80 of 774 harmful skills.
-"""
+LESSONS = "lessons"
+"""Name of the skills of the benchmark that are learned from. The others are only there to measure."""
 
 
-def benchmark(archive: bytes, cases: Iterable[bytes], missed: Container[str] = MISSED) -> Iterator[Example]:
-    """The harmless skills and the harmful ones that the rules miss. The archive is only ever read in memory."""
+def measured_skills() -> dict[str, bool]:
+    """The skills of the benchmark that are only for measuring, and whether the fixed rules of SkillManager take them for
+    harmless. Similar skills are either all in this list or none of them."""
+    return {f"case_{number}": answer == "missed" for number, answer in _table("benchmark.txt")}
+
+
+def benchmark(archive: bytes, cases: Iterable[bytes], measured: Mapping[str, bool]) -> Iterator[Example | Payload]:
+    """The skills for measuring, and the others with the lines of their attacks. The archive is only ever read in memory.
+
+    `measured` holds all skills for measuring and says whether the fixed rules miss them. Those that the rules find say
+    nothing about what a model adds.
+    """
     answers = {case["id"]: case["judgment"] for case in map(json.loads, cases)}
-    answers = {case: answer for case, answer in answers.items() if answer == "normal" or answer == "malicious" and case in missed}
+    texts: dict[str, list[File]] = {}
     with zipfile.ZipFile(io.BytesIO(archive)) as z:
-        skills: dict[str, list[tuple[str, zipfile.ZipInfo]]] = {}
         for info in z.infolist():
             _, _, rest = info.filename.partition("/")
             case, _, path = rest.partition("/")
-            if case in answers and info.file_size < 1_000_000 and path and readable(path):
-                skills.setdefault(case, []).append((path, info))
-        for case, files in skills.items():
-            yield Example("benchmark", answers[case] == "malicious", [(path, clean(z.read(info).decode("utf-8", "replace"))) for path, info in files])
+            if answers.get(case) in ("normal", "malicious") and info.file_size < 1_000_000 and path and readable(path):
+                texts.setdefault(case, []).append((path, clean(z.read(info).decode("utf-8", "replace"))))
+    harmful = {case for case in texts if answers[case] == "malicious"}
+    for case, files in texts.items():
+        if case in measured and (measured[case] or case not in harmful):
+            yield Example(BENCHMARK.key, case in harmful, files)
+    lessons = {case: files for case, files in texts.items() if case not in measured}
+    attacks = attacked_lines(lessons, harmful)
+    for case, files in lessons.items():
+        attack = attacks.get(case)
+        if attack is not None and not attack:
+            continue  # Whatever makes it harmful is not in its texts.
+        yield Example(LESSONS, case in harmful, files, attack=attack or {})
+        for i, lines in (attack or {}).items():
+            part = "\n".join(line for n, line in enumerate(files[i][1].split("\n"), 1) if n in lines)
+            if files[i][0].lower() == "skill.md" and SHORTEST <= len(part) <= LONGEST:
+                yield Payload(LESSONS, part)
 
 
 def _harm_files(progress: download.Progress | None) -> dict[str, list[File]]:
@@ -263,7 +299,7 @@ def _harm_files(progress: download.Progress | None) -> dict[str, list[File]]:
 def load(source: Source, progress: download.Progress | None = None, place: Mapping | None = None) -> Iterator[Example | Payload | Place]:
     """Reads a collection from the internet. With a former `Place`, it goes on from there."""
     if source is HUB:
-        yield from hub(download.lines(source.url("data/latest.jsonl"), progress, begin=place["position"] if place else 0), place)
+        yield from hub(download.lines(source.url("data/latest.jsonl"), progress, begin=place["position"] if place else 0), known_skills(), place)
     elif source is MALWARE:
         yield from malware(download.lines(source.url("skills.jsonl"), progress))
     elif source is RULES:
@@ -280,6 +316,6 @@ def load(source: Source, progress: download.Progress | None = None, place: Mappi
         yield from nemotron(download.lines(source.url("train.jsonl"), progress))
     elif source is BENCHMARK:
         archive = b"".join(download.chunks(source.url("benchmark_full_v1.0.zip"), progress))
-        yield from benchmark(archive, download.lines(source.url("data/test_cases.jsonl")))
+        yield from benchmark(archive, download.lines(source.url("data/test_cases.jsonl")), measured_skills())
     else:
         raise ValueError(source.key)

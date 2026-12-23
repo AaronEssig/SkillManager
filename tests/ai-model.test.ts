@@ -20,6 +20,7 @@ interface Expected {
   file: string | null
   first: number
   last: number
+  whole: boolean
 }
 const expected = JSON.parse(fs.readFileSync(path.join(FIXTURES, 'toy.json'), 'utf8')) as Expected[]
 
@@ -41,17 +42,21 @@ function withHeader(change: (header: Record<string, unknown>) => void): Buffer {
   return Buffer.concat([data.subarray(0, 8), length, text, data.subarray(12 + size)])
 }
 
-/** The model with another tokenizer, and the right checksum for it. */
-function withTokenizer(tokenizer: Buffer): Buffer {
+/** The model with another content of a part, and the right checksum for it. */
+function withPart(name: 'tokenizer' | 'words', content: Buffer): Buffer {
   const begin = 12 + data.readUInt32LE(8)
+  let before = 0
   let old = 0
-  const changed = withHeader(({ parts }) => {
-    const part = (parts as Record<string, { size: number; sha256: string }>).tokenizer
-    old = part.size
-    Object.assign(part, { size: tokenizer.length, sha256: createHash('sha256').update(tokenizer).digest('hex') })
+  const changed = withHeader((header) => {
+    const parts = header.parts as Record<string, { size: number; sha256: string }>
+    before = name === 'words' ? parts.tokenizer.size : 0
+    old = parts[name].size
+    Object.assign(parts[name], { size: content.length, sha256: createHash('sha256').update(content).digest('hex') })
   })
-  return Buffer.concat([changed.subarray(0, changed.length - (data.length - begin)), tokenizer, data.subarray(begin + old)])
+  const header = changed.subarray(0, changed.length - (data.length - begin))
+  return Buffer.concat([header, data.subarray(begin, begin + before), content, data.subarray(begin + before + old)])
 }
+const withTokenizer = (tokenizer: Buffer): Buffer => withPart('tokenizer', tokenizer)
 
 describe('parseModel', () => {
   it('reads what the training tool wrote', () => {
@@ -67,7 +72,7 @@ describe('parseModel', () => {
   it('refuses other files', () => {
     expect(errorOf(Buffer.from('PK\x03\x04 something else'))).toBe('not-a-model')
     expect(errorOf(Buffer.alloc(0))).toBe('not-a-model')
-    expect(errorOf(Buffer.concat([Buffer.from('SKILLAI2'), data.subarray(8)]))).toBe('other-version')
+    expect(errorOf(Buffer.concat([Buffer.from('SKILLAI1'), data.subarray(8)]))).toBe('other-version')
   })
 
   it('notices every kind of damage', () => {
@@ -84,6 +89,9 @@ describe('parseModel', () => {
       (h) => delete h.id,
       (h) => (h.id = '../../x'),
       (h) => (h.threshold = 'high'),
+      (h) => delete h.words,
+      (h) => (h.words = { scale: 'small', threshold: 1 }),
+      (h) => (h.words = { scale: 1 }),
       (h) => (h.strongest = 0),
       (h) => (h.limit = 1e9),
       (h) => (h.layout = { length: 10, head: 40, path: 4, overlap: 6 }),
@@ -91,6 +99,12 @@ describe('parseModel', () => {
       (h) => (h.parts = null)
     ] as ((h: Record<string, unknown>) => void)[])
       expect(errorOf(withHeader(change))).toBe('damaged')
+  })
+
+  it('refuses words that are too few, too many or something else', () => {
+    expect(errorOf(withPart('words', gzipSync(Buffer.alloc(1 << 18))))).toBeUndefined()
+    for (const size of [0, (1 << 18) - 1, (1 << 18) + 1, 50_000_000]) expect(errorOf(withPart('words', gzipSync(Buffer.alloc(size))))).toBe('damaged')
+    expect(errorOf(withPart('words', Buffer.alloc(1 << 18)))).toBe('damaged')
   })
 
   it('refuses a small file that would fill the memory', () => {
@@ -115,7 +129,8 @@ describe('Detector', () => {
     const { score, ...found } = await detector.check({ files: want.files, partial: false })
     expect(score).toBeCloseTo(want.score, 1)
     const place = want.file === null ? {} : { file: want.file, first: want.first, last: want.last, snippet: expect.any(String) }
-    expect(found).toEqual({ model: parseModel(data).info.id, reported: want.reported, ...(want.partial && { partial: true }), ...place })
+    const flags = { ...(want.partial && { partial: true }), ...(want.whole && { whole: true }) }
+    expect(found).toEqual({ model: parseModel(data).info.id, reported: want.reported, ...flags, ...place })
   })
 
   it('shows the passage', async () => {

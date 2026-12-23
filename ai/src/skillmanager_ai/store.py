@@ -37,7 +37,7 @@ FACTORS = _random.integers(1, 2**63, 64, np.uint64) | np.uint64(1)
 OFFSETS = _random.integers(0, 2**63, 64, np.uint64)
 
 PIECES = {"skill": "i", "begin": "q", "size": "i", "head_begin": "q", "head_size": "i", "label": "b", "prose": "b"}
-SKILLS = {"harmful": "b", "source": "b", "author": "Q", "signature": "Q"}
+SKILLS = {"harmful": "b", "source": "b", "author": "Q", "signature": "Q", "content": "Q"}
 PAYLOADS = {"payload_begin": "q", "payload_size": "i", "payload_source": "b"}
 
 
@@ -163,9 +163,10 @@ class Writer:
         author = hashlib.sha1(f"{item.source}/{item.author}".encode()).digest()[:8] if item.author else b"\0"
         self._row(harmful=item.harmful, source=self._source(item.source), author=int.from_bytes(author))
         self.tables["signature"].extend(signature(texts[0].ids).tolist())
+        self.tables["content"].append(int.from_bytes(hashlib.sha1(b"".join(t.ids.tobytes() for t in texts)).digest()[:8]))
         for text in texts:
             head, begin = self._append(text.head), self._append(text.ids)
-            marked = np.isin(text.lines, sorted(item.attack)) if item.attack and text.file == 0 else np.zeros(len(text.ids), bool)
+            marked = np.isin(text.lines, sorted(item.attack.get(text.file, ())))
             self.tables["mark"].extend((begin + np.flatnonzero(marked)).tolist())
             prose = item.files[text.file][0].lower().endswith((".md", ".txt", ".mdx"))
             for a, b in text.spans:
@@ -231,7 +232,7 @@ class Store:
         self.payloads = len(self.payload_begin)
         self.group, self.part = self._split()
         about = json.dumps([[f.name for f in folders], infos])
-        self.key = hashlib.sha256(b"".join([about.encode(), *(getattr(self, name).tobytes() for name in ("signature", "harmful", "size", "label"))])).hexdigest()
+        self.key = hashlib.sha256(b"".join([about.encode(), *(getattr(self, name).tobytes() for name in ("content", "harmful", "size", "label"))])).hexdigest()
         """Changes with everything that can be learned from."""
 
     @classmethod
@@ -261,7 +262,8 @@ class Store:
         # There are few harmful skills and own ones, so all of them are learned from.
         part = np.where((chance < HELD_BACK) & ~np.isin(group, group[self.harmful | own]), VALIDATION, TRAIN)
         # The first of several copies is enough. If the user added the same skill, only the user's answer counts.
-        _, firsts, same = np.unique(signatures, axis=0, return_index=True, return_inverse=True)
+        _, firsts = np.unique(self.content, return_index=True)
+        _, same = np.unique(signatures, axis=0, return_inverse=True)
         same = same.reshape(-1)
         copies = np.isin(same, same[own])
         copies |= np.bincount(firsts, minlength=len(part)) == 0
@@ -275,6 +277,11 @@ class Store:
         tokens = self._tokens[self._at[i]]
         head, text = self.head_begin[i], self.begin[i]
         return np.concatenate([tokens[head : head + self.head_size[i]], tokens[text : text + self.size[i]], [self.separator]]).astype(np.int64)
+
+    def texts(self, skill: int) -> list[np.ndarray]:
+        """The tokens of every piece of a skill, without its heading."""
+        a, b = np.searchsorted(self.skill, [skill, skill + 1])
+        return [self._tokens[self._at[i]][self.begin[i] : self.begin[i] + self.size[i]] for i in range(a, b)]
 
     def marks(self, i: int) -> np.ndarray:
         """True for every token of a known attack."""

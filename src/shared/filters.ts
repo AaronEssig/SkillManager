@@ -51,8 +51,9 @@ export type SortDir = 'asc' | 'desc'
  *
  * With SkillManager's own checks (the default), a skill is "danger" or
  * "caution" by the combined verdict (see verdict.ts), "unverified" if a file
- * could be read neither by SkillSpector nor by the own checks, and "safe"
- * otherwise. Results without own checks keep what SkillSpector says: older
+ * could be read neither by SkillSpector nor by the own checks or if the AI
+ * model in use has not looked at everything, and "safe" otherwise.
+ * Results without own checks keep what SkillSpector says: older
  * ones, and all if the setting leaves the verdict to SkillSpector.
  */
 export function securityStatus(result: ScanResult | undefined, reviewed: ReviewedHashes = NO_REVIEWS): SecurityStatus {
@@ -70,12 +71,17 @@ export function securityStatus(result: ScanResult | undefined, reviewed: Reviewe
   const stoppedEarly = rec === 'CAUTION' && !isElevated(result) && !result.gaps?.length && !result.complete
   if (verdict) {
     if (verdict.status !== 'safe') return verdict.status
-    return open.length || stoppedEarly || result.checks?.error ? 'unverified' : 'safe'
+    return open.length || stoppedEarly || result.checks?.error || missedByAi(result) ? 'unverified' : 'safe'
   }
   if (rec === 'DO_NOT_INSTALL') return 'danger'
   if (open.some(isRiskyGap)) return 'danger'
   if (rec === 'CAUTION' && isElevated(result)) return 'caution'
   return open.length || stoppedEarly ? 'unverified' : 'safe'
+}
+
+/** An AI model is in use, but it has not looked at everything. */
+export function missedByAi({ ai }: ScanResult): boolean {
+  return !!(ai?.error || ai?.partial)
 }
 
 /** SkillSpector rates the risk MEDIUM or higher. */

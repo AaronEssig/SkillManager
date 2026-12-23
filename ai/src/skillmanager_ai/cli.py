@@ -16,7 +16,7 @@ import psutil
 from . import __version__, download, skills
 from .files import Busy, alone
 from .text import Speaker, language
-from .train import Settings
+from .train import Miscalculation, Settings
 
 
 def home() -> Path:
@@ -28,13 +28,6 @@ def home() -> Path:
 def place(path: str) -> Path:
     """A path from the command line. Not every terminal replaces "~" itself."""
     return Path(path).expanduser()
-
-
-def number(text: str) -> int:
-    """A whole number from the command line, at least 1."""
-    if int(text) < 1:
-        raise ValueError
-    return int(text)
 
 
 def shown(name: str) -> str:
@@ -119,9 +112,13 @@ def train(options: argparse.Namespace, say: Speaker, screen: Screen) -> int:
             screen.line(say("step_data", load=load / 1e9))
         pipeline.prepare(options.folder, screen)
         screen.line(say("step_train"))
-        path = pipeline.train(options.folder, options.model, Settings(networks=options.networks), screen)
-    for text in ("", result(say, Model.read(path).about), "", say("saved", path=path), say("use_it")):
+        path = pipeline.train(options.folder, options.model, Settings(), screen)
+    about = Model.read(path).about
+    for text in ("", result(say, about), "", say("saved", path=path), say("use_it")):
         screen.line(text)
+    for source in about["sources"]:
+        if "NC" in source["license"]:
+            screen.line(say("not_commercial", **source))
     return 0
 
 
@@ -152,6 +149,8 @@ def check(options: argparse.Namespace, say: Speaker, screen: Screen) -> int:
             note = say("partial") if result.partial or skill.partial else ""
             if result.reported:
                 note = say("place" if result.last > result.first else "place_one", file=result.file, first=result.first, last=result.last)
+            if result.whole:
+                note = say("whole", place=note)
         name = os.path.basename(os.path.abspath(folder))
         screen.line(shown(f"  {say(verdict):<18}{name:<32}  {note}").rstrip())
     screen.line()
@@ -186,7 +185,6 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--model", type=place, help=say("option_model"))
     commands = parser.add_subparsers(required=True, metavar="")
     one = commands.add_parser("train", help=say("about_train"))
-    one.add_argument("--networks", type=number, default=Settings.networks, help=say("option_networks", default=Settings.networks))
     one.set_defaults(run=train)
     one = commands.add_parser("check", help=say("about_check"))
     one.add_argument("path", type=place, nargs="+", help=say("option_path"))
@@ -215,6 +213,8 @@ def main(arguments: list[str] | None = None) -> int:
         screen.line(say("busy", path=options.folder))
     except MemoryError as error:
         screen.line(say("error_memory", reason=error))
+    except Miscalculation:
+        screen.line(say("error_numbers"))
     except (download.DownloadError, OSError, RuntimeError) as error:
         screen.line(say("error", reason=error))
     return 2

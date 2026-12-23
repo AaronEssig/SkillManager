@@ -21,8 +21,8 @@ export type SkillspectorKind =
   | 'hidden-purpose'
   | 'other'
 
-/** "ai": a passage that the AI model takes for an attack. */
-export type ReasonKind = CheckId | SkillspectorKind | 'ai'
+/** "ai": a passage that the AI model takes for an attack. "ai-whole": all words together resemble those of harmful skills. */
+export type ReasonKind = CheckId | SkillspectorKind | 'ai' | 'ai-whole'
 
 export interface ReasonPlace {
   source: 'own' | 'skillspector' | 'ai'
@@ -246,7 +246,7 @@ export function judge(hits: readonly CheckHit[], findings: readonly Finding[], a
     const w = weightOf(f, unread)
     if (w) add(w.kind, w.level, { source: 'skillspector', file: f.file, line: f.line, ruleId: f.ruleId, text: f.pattern })
   }
-  if (ai?.reported) add('ai', 'strong', { source: 'ai', file: ai.file, line: ai.first, last: ai.last, snippet: ai.snippet })
+  if (ai?.reported) add(ai.whole ? 'ai-whole' : 'ai', 'strong', { source: 'ai', file: ai.file, line: ai.first, last: ai.last, snippet: ai.snippet })
 
   const reasons = [...groups].map(([kind, group]): Reason => {
     group.sort((a, b) => RANK[b.level] - RANK[a.level])

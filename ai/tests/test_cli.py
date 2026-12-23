@@ -1,6 +1,5 @@
 import io
 import shutil
-from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -10,20 +9,12 @@ from skillmanager_ai import cli
 from skillmanager_ai.files import alone
 from skillmanager_ai.model import Model, Result
 from skillmanager_ai.text import Speaker
-
-
-class Small:
-    """The settings of a small world, but the number of networks that the command line asks for."""
-
-    networks = 1
-
-    def __new__(cls, networks: int):
-        return replace(SETTINGS, networks=networks)
+from skillmanager_ai.train import Miscalculation
 
 
 @pytest.fixture
 def run(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(cli, "Settings", Small)
+    monkeypatch.setattr(cli, "Settings", lambda: SETTINGS)
 
     def run(*arguments: str) -> tuple[int, str]:
         code = cli.main(["--lang", "de", "--folder", str(tmp_path / "work"), *map(str, arguments)])
@@ -41,6 +32,7 @@ def test_train_then_check(world, run, tmp_path):  # noqa: F811
     code, out = run("train")
     assert code == 0 and "3,3 GB aus dem Internet" in out
     assert "Das Modell ist fertig" in out
+    assert "Wörter lernen" in out and "nicht kommerziell" in out and "SkillTrustBench" in out
     assert "Von 20 schädlichen Skills, die SkillManager bisher übersieht, findet dein Modell" in out and "Von 40 harmlosen meldet es" in out
     write(tmp_path / "skills" / "good", harmless(tmp_path / "work", Model.read(tmp_path / "work" / "model" / "skills.skillmodel")))
     write(tmp_path / "skills" / "bad", skill(7002, True))
@@ -80,6 +72,17 @@ def test_it_says_that_not_everything_was_read(model, run, tmp_path):
     assert "nicht alles wurde gelesen" not in run("check", tmp_path / "skills")[1]
     (tmp_path / "skills" / "long" / "data.json").write_text("1" * 1_000_001)
     assert "nicht alles wurde gelesen" in run("check", tmp_path / "skills")[1]
+
+
+def test_it_says_when_only_the_skill_as_a_whole_is_suspicious(model, run, tmp_path):
+    write(tmp_path / "skills" / "odd", skill(7001, False))
+    model(Result(-1.0, True, False, "SKILL.md", 3, 3, True))
+    code, out = run("check", tmp_path / "skills")
+    assert code == 1 and "verdächtig" in out and "ähnelt als Ganzes schädlichen Skills, am meisten in SKILL.md, Zeile 3" in out
+    model(Result(-1.0, True, False, "SKILL.md", 3, 5, True))
+    assert "am meisten in SKILL.md, Zeilen 3 bis 5" in run("check", tmp_path / "skills")[1]
+    model(Result(9.0, True, False, "SKILL.md", 3, 3))
+    assert "als Ganzes" not in run("check", tmp_path / "skills")[1]
 
 
 @pytest.mark.parametrize(("reported", "expected"), [(True, 1), (False, 2)])
@@ -153,12 +156,6 @@ def test_two_runs_do_not_get_in_each_others_way(world, run, tmp_path, monkeypatc
     assert code == 2 and f"In {tmp_path / 'work'} arbeitet schon ein anderer Durchlauf" in out
 
 
-def test_without_any_network_there_is_no_training(world, run, capsys):  # noqa: F811
-    with pytest.raises(SystemExit):
-        run("train", "--networks", "0")
-    assert "--networks" in capsys.readouterr().err
-
-
 def test_an_empty_folder_is_no_success(run, tmp_path):
     (tmp_path / "empty").mkdir()
     assert run("check", tmp_path / "empty")[0] == 2
@@ -183,6 +180,15 @@ def test_without_a_terminal_only_whole_lines_are_written():
         now[0] += 1
         show(done, 1000)
     assert "\r" not in out.getvalue() and 5 <= len(out.getvalue().splitlines()) <= 21
+
+
+def test_it_says_when_the_computer_miscalculates(run, monkeypatch):
+    def fail(*_):
+        raise Miscalculation
+
+    monkeypatch.setattr(cli, "train", fail)
+    code, out = run("train")
+    assert code == 2 and "defektem Arbeitsspeicher" in out and "beim letzten richtigen Stand weiter" in out
 
 
 @pytest.mark.parametrize(("arguments", "goes_on"), [(["train"], True), (["check", "."], False)])

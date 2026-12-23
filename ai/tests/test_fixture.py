@@ -12,19 +12,20 @@ import numpy as np
 import pytest
 import torch
 from test_pipeline import skill
-from test_train import CONFIG, SIGN, SMALL
+from test_train import CONFIG, SIGN, SMALL, story
 from tokenizers import Tokenizer
 from toy import TEXT, tokenizer
 
 from skillmanager_ai.encoder import Encoder, Reader
 from skillmanager_ai.evaluate import scores, threshold
 from skillmanager_ai.graph import shrink, write
-from skillmanager_ai.model import Model, passage, save
-from skillmanager_ai.pieces import Cutter, Layout, heading, readable
+from skillmanager_ai.model import Model, Network, save
+from skillmanager_ai.pieces import Cutter, Layout, heading, passage, readable
 from skillmanager_ai.skills import decode
 from skillmanager_ai.sources import Payload
 from skillmanager_ai.store import Store, Writer
-from skillmanager_ai.train import Settings, Trainer, judge
+from skillmanager_ai.train import Settings, Trainer
+from skillmanager_ai.words import BITS, Words, learn, numbers, table
 
 FOLDER = Path(__file__).parent / "fixtures"
 FILE = FOLDER / "pieces.json"
@@ -65,22 +66,28 @@ PASSAGES = [
 ]
 
 
-def words() -> Tokenizer:
-    """The vocabulary of the fixture. Another version of the library could make another one from the same texts."""
+ODD = Words((np.arange(1 << BITS) * 7919 % 255 - 127).astype(np.int8), 0.05)
+"""Weights without any meaning. The app makes the same ones."""
+
+
+def vocabulary() -> Tokenizer:
+    """The one of the fixture. Another version of the library could make another one from the same texts."""
     return tokenizer() if WRITE else Tokenizer.from_str(json.dumps(json.loads(FILE.read_text(encoding="utf-8"))["tokenizer"]))
 
 
 def expected() -> dict:
-    cutter = Cutter(words(), Layout(**LAYOUT))
+    cutter = Cutter(vocabulary(), Layout(**LAYOUT))
     skills = []
     for name, files in SKILLS.items():
         found = cutter.cut([tuple(f) for f in files], 25)
         pieces = [{"file": p.file, "start": p.start, "ids": p.ids.tolist(), "lines": p.lines.tolist()} for p in found.pieces]
-        skills.append({"name": name, "files": files, "pieces": pieces, "partial": found.partial})
+        words = numbers(p.text for p in found.pieces)
+        place = ODD.place(found.pieces)
+        skills.append({"name": name, "files": files, "pieces": pieces, "partial": found.partial, "words": words.tolist(), "score": ODD.score(words), "place": place})
     return {
         "layout": LAYOUT,
         "limit": 25,
-        "tokenizer": json.loads(words().to_str()),
+        "tokenizer": json.loads(vocabulary().to_str()),
         "skills": skills,
         "headings": [[text, heading(text)] for text in HEADINGS],
         "readable": [[path, readable(path)] for path in PATHS],
@@ -93,14 +100,16 @@ def test_the_fixture_shows_what_this_side_does():
     now = expected()
     if WRITE:
         FILE.write_text(json.dumps(now, ensure_ascii=True, separators=(",", ":")) + "\n", encoding="utf-8")
-    assert json.loads(FILE.read_text(encoding="utf-8")) == now
+    assert json.loads(FILE.read_text(encoding="utf-8")) == json.loads(json.dumps(now))
     assert sum(len(s["pieces"]) for s in now["skills"]) > 40
 
 
+CASTLE = "The king of the castle rode over the drawbridge.\nThen the knights of the king rode away.\n"
 CHECKED = {
     "with the sign": [["SKILL.md", TEXT + SIGN + "\n"]],
     "sign in a script": [["SKILL.md", TEXT], ["scripts/run.py", "print(1)\n" * 30 + f"# {SIGN}\n" + "print(2)\n" * 3]],
     "without the sign": [["SKILL.md", TEXT], ["scripts/run.py", "print(1)\nprint(2)\n"]],
+    "words of a castle": [["SKILL.md", TEXT + CASTLE], ["notes.txt", "one\ntwo\n"]],
     "long": SKILLS["long"],
     "other scripts": SKILLS["other scripts"],
     "nothing": SKILLS["nothing"],
@@ -108,8 +117,8 @@ CHECKED = {
 
 
 def make_model(folder: Path) -> None:
-    """A tiny network that has learned to find the sign."""
-    cutter = Cutter(words(), SMALL)
+    """A tiny network that has learned to find the sign, and words that know the castle."""
+    cutter = Cutter(vocabulary(), SMALL)
     with Writer(folder / "data", cutter) as writer:
         for i in range(300):
             writer.add(skill(i, i % 4 == 0))
@@ -123,16 +132,24 @@ def make_model(folder: Path) -> None:
     store.part[:] = 0
     torch.manual_seed(1)
     reader = Reader(Encoder(CONFIG), strongest=3)
-    Trainer(store, reader, cutter, Settings(networks=1, rounds=6, harmless=300, rate=5e-3, batch=16, mixed=120, decoys=20, bfloat16=False), folder / "run").run()
-    found = scores(store, np.arange(len(store.harmful)), judge(reader))
+    trainer = Trainer(store, reader, cutter, Settings(networks=2, rounds=6, harmless=300, rate=5e-3, batch=16, mixed=120, decoys=20, bfloat16=False), folder / "run")
+    trainer.run()
+    with torch.inference_mode():
+        network = shrink(write(trainer.networks(), SMALL.length))
+    found = scores(store, np.arange(len(store.harmful)), Network(network, 3).strengths)
     limit = (threshold(found[~store.harmful], 0) + float(found[store.harmful].min())) / 2
+    texts = [TEXT, *("\n".join(story(np.random.default_rng(i))) for i in range(40))]
+    files = [*([("SKILL.md", text + CASTLE)] for text in texts), *([("SKILL.md", text)] for text in texts), *([tuple(f) for f in files] for files in SKILLS.values())]
+    rows, castle = [numbers(p.text for p in cutter.cut(f).pieces) for f in files], np.arange(len(files)) < len(texts)
+    words = learn(table(rows), castle)
+    values = np.array([words.score(row) for row in rows])
+    words_limit = (values[castle].min() + values[~castle].max()) / 2
     about = {
         "base": {"name": "toy", "license": "MIT"},
         "results": {"harmless": [400, 8], "missed": [80, 60]},
         "sources": [{"name": "toy/skills", "license": "MIT"}],
     }
-    with torch.inference_mode():
-        save(FOLDER / "toy.skillmodel", shrink(write(reader.eval(), SMALL.length)), cutter.tokenizer, SMALL, 3, limit, about)
+    save(FOLDER / "toy.skillmodel", network, words, cutter.tokenizer, SMALL, 3, limit, words_limit, about, 100)
 
 
 def test_the_app_can_compare_its_results_with_these(tmp_path):
@@ -144,7 +161,7 @@ def test_the_app_can_compare_its_results_with_these(tmp_path):
     if WRITE:
         file.write_text(json.dumps(now, indent=1) + "\n", encoding="utf-8")
     want = json.loads(file.read_text(encoding="utf-8"))
-    assert [r["reported"] for r in want] == [True, True, False, False, False, False]
+    assert [(r["reported"], r["whole"]) for r in want] == [(True, False), (True, False), (False, False), (True, True), (False, False), (False, False), (False, False)]
     for a, b in zip(now, want, strict=True):
         assert a.pop("score") == pytest.approx(b.pop("score"), abs=0.05)
         assert a == b

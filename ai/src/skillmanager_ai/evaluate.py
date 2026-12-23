@@ -71,7 +71,3 @@ def threshold(harmless: np.ndarray, share: float) -> float:
         return float(begin + (ordered[:tail] - begin).mean() * math.log(TAIL / share))
     allowed = int(len(harmless) * share)
     return float(np.nextafter(ordered[allowed], np.inf, dtype=np.float32)) if allowed < len(ordered) else float(ordered[-1])
-
-
-def count(found: np.ndarray, limit: float) -> Count:
-    return Count(len(found), int((found >= limit).sum()))

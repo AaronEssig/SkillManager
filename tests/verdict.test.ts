@@ -66,6 +66,8 @@ describe('judge', () => {
       points: 3,
       reasons: [{ kind: 'ai', level: 'strong', points: 3, places: [{ source: 'ai', file: 'SKILL.md', line: 12, last: 14, snippet: 'passage' }] }]
     })
+    // for the words of the whole skill as well, but the user has to know that the passage alone may be fine
+    expect(judged([], { ...suspicious, whole: true })).toMatchObject({ status: 'caution', points: 3, reasons: [{ kind: 'ai-whole', level: 'strong', places: [{ line: 12, last: 14 }] }] })
     expect(judged([hit('system-info', 'strong')], suspicious)).toMatchObject({ status: 'danger', points: 6 })
     expect(judged([hit('role', 'weak')], suspicious)).toMatchObject({ status: 'caution', points: 4 })
     // what it does not report says nothing, and neither does an error
@@ -306,6 +308,14 @@ describe('securityStatus with own checks', () => {
   it('stays unverified if the own checks could not finish', () => {
     expect(securityStatus(result({ checks: { version: 1, files: 0, hits: [], error: 'timeout' } }))).toBe('unverified')
     expect(securityStatus(result({ checks: { version: 1, files: 1, hits: [hit('miner', 'proof')], error: 'timeout' } }))).toBe('danger')
+  })
+
+  it('stays unverified if the AI model did not look at everything', () => {
+    const ai: AiCheck = { model: 'm', score: -3, reported: false }
+    expect(securityStatus(result({ ai }))).toBe('safe')
+    expect(securityStatus(result({ ai: { ...ai, partial: true } }))).toBe('unverified')
+    expect(securityStatus(result({ ai: { model: 'm', reported: false, error: 'timeout' } }))).toBe('unverified')
+    expect(securityStatus(result({ ai: { ...suspicious, partial: true } }))).toBe('caution')
   })
 
   it('stays unverified if SkillSpector stopped early for a reason not tied to a file', () => {

@@ -15,6 +15,7 @@ dependencies = [
   "onnx>=1.17",
   "onnxruntime>=1.20",
   "psutil>=6.0",
+  "scipy>=1.14",
   # 1.0 has other commands, and the app reads the files that 0.x writes.
   "tokenizers>=0.20,<1",
   "torch>=2.6",

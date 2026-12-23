@@ -103,7 +103,10 @@ const STATUS_LABEL: Record<string, string> = {
   'not-scanned': 'Not scanned'
 }
 
-const KIND_LABEL: Partial<Record<ReasonKind, string>> = { ai: 'looks like an attack to the AI model' }
+const KIND_LABEL: Partial<Record<ReasonKind, string>> = {
+  ai: 'looks like an attack to the AI model',
+  'ai-whole': 'resembles harmful skills as a whole to the AI model'
+}
 
 /** The words of the app. */
 const LEVEL_LABEL: Record<CheckLevel, string> = { proof: 'Clear sign', strong: 'Strong sign', weak: 'Weak sign' }

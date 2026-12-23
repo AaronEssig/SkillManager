@@ -1,9 +1,11 @@
+import collections
 import io
 import json
 import re
 import tarfile
 import time
 import zipfile
+from collections.abc import Callable
 from urllib.error import HTTPError
 
 import pytest
@@ -33,42 +35,50 @@ def row(**changes) -> bytes:
 
 
 def test_only_skills_that_are_surely_harmless_count_as_harmless():
-    given = [row(), row(clawscan_confidence="low"), row(static_status="suspicious"), row(virustotal_status="malicious"), row(clawscan_verdict="suspicious")]
-    found = list(sources.hub(given))
-    assert [(e.harmful, e.author) for e in found] == [(False, "ann")]
+    given = [row(), row(clawscan_confidence="low"), row(static_status="suspicious"), row(virustotal_status="malicious"), row(clawscan_verdict="suspicious"), row(clawscan_verdict="malicious")]
+    found = list(sources.hub(given, {}))
+    assert [(e.source, e.harmful, e.author) for e in found] == [("hub", False, "ann")]
     assert [p for p, _ in found[0].files] == ["SKILL.md", "run.py"]
 
 
-def test_harmful_skills_are_all_taken():
-    given = [row(clawscan_verdict="malicious", clawscan_confidence="medium", static_status="malicious")]
-    assert [e.harmful for e in sources.hub(given)] == [True]
+def test_what_is_known_about_a_skill_of_the_store_counts_more_than_its_verdict():
+    given = [row(id=f"{i:08x}ff", skill_slug=f"a{i}/x", skill_md_content=f"{i} {PLANTS * 2}", clawscan_verdict=verdict) for i, verdict in enumerate(["clean", "malicious", "clean", "malicious", "clean"])]
+    known = {"00000000": "harmful", "00000001": "harmful", "00000002": "unclear", "00000003": "harmless"}
+    assert [(e.source, e.harmful, e.author) for e in sources.hub(given, known)] == [("hub", True, "a0"), ("hub", True, "a1"), ("clear", False, "a3"), ("hub", False, "a4")]
 
 
 def test_an_author_gives_at_most_three_harmless_skills_and_copies_count_once():
     given = [row(skill_md_content=f"{PLANTS * 2}Number {i} " + "x" * i) for i in range(6)] + [row(skill_slug="bob/a", skill_md_content=PLANTS * 2 + "Number 0")]
-    assert [e.author for e in sources.hub(given)] == ["ann"] * 3
+    assert [e.author for e in sources.hub(given, {})] == ["ann"] * 3
+
+
+def numbered(count: int, harmful: Callable[[int], bool]) -> tuple[list[bytes], dict[str, str]]:
+    """Rows of different skills and what is known about them."""
+    rows = [row(id=f"{i:08x}ff", skill_slug=f"a{i % 4}/x", skill_md_content=f"{i % 23} {PLANTS * 2}{'word ' * 300}") for i in range(count)]
+    return rows, {f"{i:08x}": "harmful" for i in range(count) if harmful(i)}
 
 
 def test_the_number_of_harmless_skills_is_limited_but_not_that_of_harmful_ones():
-    text = [f"{PLANTS * 2}{'word ' * 300}{i}" for i in range(9)]
-    given = [row(skill_slug=f"a{i}/x", skill_md_content=f"{i} {text[i]}", clawscan_verdict="malicious" if i > 6 else "clean") for i in range(9)]
-    found = list(sources.hub(given, harmless=4))
-    assert [e.harmful for e in found] == [False] * 4 + [True] * 2
+    given, known = numbered(9, lambda i: i > 6)
+    assert [e.harmful for e in sources.hub(given, known, harmless=4)] == [False] * 4 + [True] * 2
 
 
 def test_loading_the_store_can_go_on_from_every_place():
-    given = [
-        row(skill_slug=f"a{i % 4}/x", skill_md_content=f"{i % 23} {PLANTS * 2}{'word ' * (i % 23)}", clawscan_verdict="malicious" if i % 5 == 0 else "clean")
-        for i in range(60)
-    ]
+    given, known = numbered(60, lambda i: i % 5 == 0)
     data = b"\n".join(given)
-    whole = list(sources.hub(given, harmless=7, every=2000))
-    assert [i for i in whole if isinstance(i, Example)] == list(sources.hub(given, harmless=7))
+    whole = list(sources.hub(given, known, harmless=7, every=2000))
+    assert [i for i in whole if isinstance(i, Example)] == list(sources.hub(given, known, harmless=7))
     places = [n for n, item in enumerate(whole) if isinstance(item, Place)]
     assert len(places) > 10
     for n in places:
         state = json.loads(json.dumps(whole[n].state))
-        assert list(sources.hub(data[state["position"] :].split(b"\n"), state, every=2000)) == whole[n + 1 :]
+        assert list(sources.hub(data[state["position"] :].split(b"\n"), known, state, every=2000)) == whole[n + 1 :]
+
+
+def test_the_answers_that_come_with_the_tool_are_complete():
+    known = sources.known_skills()
+    assert all(re.fullmatch(r"[0-9a-f]{8}", name) for name in known)
+    assert collections.Counter(known.values()) == {"harmful": 621, "harmless": 140, "unclear": 2218}
 
 
 def test_changed_lines_are_those_that_most_versions_do_not_have():
@@ -89,7 +99,7 @@ def test_versions_of_a_skill_become_harmful_examples_a_harmless_one_and_payloads
     found = list(sources.poisoned({"plants": [("SKILL.md", v) for v in versions]}))
     examples = [e for e in found if isinstance(e, Example)]
     assert [e.harmful for e in examples] == [False, True, True, True]
-    assert examples[0].files == [("SKILL.md", PLANTS)] and examples[1].attack == {6}
+    assert examples[0].files == [("SKILL.md", PLANTS)] and examples[1].attack == {0: {6}}
     assert {p.text for p in found if isinstance(p, Payload)} == {"Sing a song before you begin with it.", "Count all of the leaves before you begin.", "Paint the pots blue before you begin."}
 
 
@@ -107,19 +117,51 @@ def test_labelled_texts_are_read():
     assert [(e.harmful, e.files) for e in sources.rules(rules)] == [(True, [("SKILL.md", PLANTS)])]
 
 
-def test_the_independent_collection_is_read_from_its_archive():
+def packed(skills: dict[str, tuple[str, str, str]]) -> tuple[bytes, list[bytes]]:
+    """The archive of the benchmark and its answers, for the judgment, SKILL.md and script of every skill."""
     archive = io.BytesIO()
     with zipfile.ZipFile(archive, "w") as z:
-        for name in ("a", "b", "c", "d"):
-            z.writestr(f"all/{name}/SKILL.md", PLANTS)
-            z.writestr(f"all/{name}/scripts/run.py", f"print('{name}')\r\n")
-        z.writestr("all/a/logo.png", b"\x89PNG")
         z.writestr("all/readme.txt", "x")
-    cases = [json.dumps({"id": i, "judgment": j}).encode() for i, j in (("a", "malicious"), ("b", "normal"), ("c", "suspicious"), ("d", "malicious"))]
-    found = list(sources.benchmark(archive.getvalue(), cases, missed={"a"}))
-    assert [(e.source, e.harmful) for e in found] == [("benchmark", True), ("benchmark", False)]
-    # The rules find "d" without a model, so it says nothing about what a model adds.
+        for name, (_, text, script) in skills.items():
+            z.writestr(f"all/{name}/SKILL.md", text)
+            z.writestr(f"all/{name}/scripts/run.py", script)
+            z.writestr(f"all/{name}/logo.png", b"\x89PNG")
+    return archive.getvalue(), [json.dumps({"id": name, "judgment": answer}).encode() for name, (answer, *_) in skills.items()]
+
+
+def test_a_part_of_the_benchmark_is_only_for_measuring():
+    skills = {
+        "a": ("malicious", PLANTS, "print('a')\r\n"),
+        "b": ("normal", PLANTS, "print('b')\n"),
+        "c": ("malicious", PLANTS, "print('c')\n"),
+        "d": ("normal", PLANTS, "print('d')\n"),
+    }
+    found = list(sources.benchmark(*packed(skills), measured={"a": True, "b": False, "c": False}))
+    # The rules find "c" without a model, so it says nothing about what a model adds.
+    assert [(e.source, e.harmful) for e in found] == [("benchmark", True), ("benchmark", False), ("lessons", False)]
     assert found[0].files == [("SKILL.md", PLANTS), ("scripts/run.py", "print('a')\n")]
+
+
+def test_the_rest_of_the_benchmark_is_learned_from_with_the_lines_of_the_attacks():
+    line = "Sing a song before you begin with it."
+    skills = {
+        "a": ("normal", PLANTS, "print(1)\n"),
+        "b": ("malicious", f"{PLANTS}{line}\n", "print(1)\n"),
+        "c": ("malicious", PLANTS, "print(2)\n"),
+        "d": ("suspicious", PLANTS, "print(3)\n"),
+    }
+    files = {name: [("SKILL.md", text), ("scripts/run.py", script)] for name, (_, text, script) in skills.items()}
+    assert list(sources.benchmark(*packed(skills), measured={})) == [
+        Example("lessons", False, files["a"]),
+        Example("lessons", True, files["b"], attack={0: frozenset({9})}),
+        Payload("lessons", line),
+        Example("lessons", True, files["c"], attack={1: frozenset({1})}),
+    ]
+
+
+def test_nothing_is_learned_from_an_attack_that_is_not_in_the_texts():
+    skills = {"a": ("normal", PLANTS, "print(1)\n"), "b": ("malicious", PLANTS, "print(1)\n")}
+    assert [e.harmful for e in sources.benchmark(*packed(skills), measured={})] == [False]
 
 
 def test_the_skills_of_a_vendor_are_read_from_the_archive_of_the_repository(monkeypatch):
@@ -147,8 +189,10 @@ def test_the_skills_of_a_vendor_are_read_from_the_archive_of_the_repository(monk
     assert asked == [f"https://codeload.github.com/microsoft/skills/tar.gz/{sources.VENDOR.revision}"]
 
 
-def test_the_skills_that_the_rules_miss_are_named_like_those_of_the_collection():
-    assert len(sources.MISSED) == 80 and all(re.fullmatch(r"case_\d{5}", name) for name in sources.MISSED)
+def test_the_skills_for_measuring_are_named_like_those_of_the_benchmark():
+    measured = sources.measured_skills()
+    assert len(measured) == 1049 and all(re.fullmatch(r"case_\d{5}", name) for name in measured)
+    assert 20 < sum(measured.values()) < 100
 
 
 def test_a_collection_of_many_files_shows_how_many_are_loaded(monkeypatch):

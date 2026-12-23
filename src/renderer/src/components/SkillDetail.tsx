@@ -373,7 +373,7 @@ const RECOMMENDED: Record<Recommendation, SecurityStatus> = { SAFE: 'safe', CAUT
 /** What the AI model said, or why it did not. */
 function aiText(ai: AiCheck, t: T): string {
   if (ai.error) return ai.error === 'timeout' ? t('sec.aiTimeout') : t('sec.aiFailed', { error: ai.error })
-  if (ai.reported) return t('sec.aiReported')
+  if (ai.reported) return t(ai.whole ? 'sec.aiWhole' : 'sec.aiReported')
   return t(ai.partial ? 'sec.aiPartial' : 'sec.aiNothing')
 }
 

@@ -9,9 +9,9 @@ from toy import tokenizer
 from skillmanager_ai.encoder import Encoder, Reader
 from skillmanager_ai.evaluate import rate, scores
 from skillmanager_ai.pieces import Cutter, Layout
-from skillmanager_ai.sources import VENDOR, Example, Payload
+from skillmanager_ai.sources import CLEAR, LESSONS, VENDOR, Example, Payload
 from skillmanager_ai.store import OWN, TRAIN, VALIDATION, Store, Writer
-from skillmanager_ai.train import Settings, Trainer, judge, mix, pad
+from skillmanager_ai.train import Miscalculation, Settings, Trainer, judge, mix, pad
 
 SMALL = Layout(length=48, head=12, path=4, overlap=6)
 CONFIG = {
@@ -34,7 +34,7 @@ def toy_store(folder, skills=160) -> Store:
             text = story(rng)
             line = int(rng.integers(4, len(text)))
             if i % 4 == 0:
-                w.add(Example("known", True, [("SKILL.md", "\n".join([*text[:line], SIGN, *text[line:]]))], f"a{i}", frozenset({line + 1})))
+                w.add(Example("known", True, [("SKILL.md", "\n".join([*text[:line], SIGN, *text[line:]]))], f"a{i}", {0: frozenset({line + 1})}))
             elif i % 4 == 1:
                 w.add(Example("unknown", True, [("SKILL.md", "\n".join([*text[:line], SIGN, *text[line:]]))], f"a{i}"))
             else:
@@ -48,11 +48,11 @@ def toy_store(folder, skills=160) -> Store:
     return store
 
 
-def trainer(folder, store, **changes) -> Trainer:
+def trainer(folder, store, hint=None, **changes) -> Trainer:
     torch.manual_seed(1)
     reader = Reader(Encoder(CONFIG), strongest=3)
     settings = Settings(**({"networks": 1, "rounds": 4, "harmless": 200, "rate": 5e-3, "batch": 16, "at_once": 8, "mixed": 60, "decoys": 20, "bfloat16": False} | changes))
-    return Trainer(store, reader, Cutter(tokenizer(), SMALL), settings, folder)
+    return Trainer(store, reader, Cutter(tokenizer(), SMALL), settings, folder, hint)
 
 
 def test_a_payload_is_put_between_two_lines_of_a_harmless_piece():
@@ -81,7 +81,7 @@ def test_the_network_learns_to_find_the_sign(tmp_path):
     t = trainer(tmp_path / "run", store)
     t.run()
     skills = np.flatnonzero(store.part == VALIDATION)
-    found = scores(store, skills, judge(t.reader))
+    found = scores(store, skills, judge(t.networks()[0]))
     assert found[store.harmful[skills]].min() > found[~store.harmful[skills]].max()
 
 
@@ -94,7 +94,7 @@ def test_it_points_to_the_right_place(tmp_path):
     piece = cutter.cut([("SKILL.md", "\n".join(text))]).pieces[-1]
     with torch.inference_mode():
         ids = torch.from_numpy(piece.ids)[None]
-        tokens = t.reader.eval()(ids, torch.ones_like(ids, dtype=torch.bool))[0][0].numpy()
+        tokens = t.networks()[0](ids, torch.ones_like(ids, dtype=torch.bool))[0][0].numpy()
     assert piece.lines[tokens[piece.start : -1].argmax()] == len(text)
 
 
@@ -120,7 +120,54 @@ def test_skills_of_the_user_and_of_the_vendor_are_learned_from_in_every_round(tm
             if number:
                 pieces = np.flatnonzero(store.skill == i)
                 worst = pieces[np.argmax(rate(store, pieces, judge(t.reader)))]
-                assert (of_skill["piece"] == worst).sum() >= 4
+                assert (of_skill["piece"] == worst).sum() == 4
+
+
+def test_where_nobody_knows_the_attack_it_looks_where_the_hint_says(tmp_path):
+    rng = np.random.default_rng(4)
+    toy_store(tmp_path / "store")
+    with Writer(tmp_path / "vague", Cutter(tokenizer(), SMALL)) as w:
+        for i in range(6):
+            w.add(Example("vague", True, [("SKILL.md", "\n".join([*story(rng), *story(rng), *story(rng)]))], f"vague{i}"))
+    store = Store.open([tmp_path / "store", tmp_path / "vague"])
+    store.part[:] = TRAIN
+    hinted = {i: np.flatnonzero(store.skill == i)[-1] for i in np.flatnonzero(store.source == store.sources.index("vague"))}
+    hint = np.zeros(len(store))
+    hint[list(hinted.values())] = 1
+    t = trainer(tmp_path / "run", store, hint, harmless=10, candidates=20)
+    assert len(hinted) == 6
+    for number in (0, 1):
+        items = t.plan(number)
+        for i, piece in hinted.items():
+            of_skill = items[(store.skill[items["piece"]] == i) & (items["payload"] < 0) & (items["decoy"] < 0)]
+            pieces, times = np.unique(of_skill["piece"], return_counts=True)
+            # There are only a few such skills, so each one counts twice.
+            assert of_skill["harmful"].all() and piece in pieces and (times == 2).all()
+            if number:
+                of_all = np.flatnonzero(store.skill == i)
+                assert of_all[np.argmax(rate(store, of_all, judge(t.reader)))] in pieces
+
+
+def test_harmless_skills_that_look_suspicious_come_up_in_every_round(tmp_path):
+    rng = np.random.default_rng(4)
+    toy_store(tmp_path / "store")
+    with Writer(tmp_path / "hard", Cutter(tokenizer(), SMALL)) as w:
+        for i in range(6):
+            w.add(Example(CLEAR if i % 2 else LESSONS, False, [("SKILL.md", "\n".join([*story(rng), *story(rng), *story(rng)]))], f"hard{i}"))
+    store = Store.open([tmp_path / "store", tmp_path / "hard"])
+    store.part[:] = TRAIN
+    t = trainer(tmp_path / "run", store, harmless=10, candidates=20)
+    hard = np.flatnonzero(np.isin(store.source, [store.sources.index(name) for name in (CLEAR, LESSONS)]))
+    assert len(hard) == 6
+    for number in (0, 1):
+        items = t.plan(number)
+        skill = store.skill[items["piece"]]
+        for i in hard:
+            pieces = np.flatnonzero(store.skill == i)
+            of_skill = items[(skill == i) & (items["payload"] < 0) & (items["decoy"] < 0)]["piece"]
+            assert len(of_skill) == len(set(of_skill.tolist())) == min(len(pieces), t.settings.per_skill)
+            if number:
+                assert pieces[np.argmax(rate(store, pieces, judge(t.reader)))] in of_skill
 
 
 def test_batches_come_in_few_different_lengths():
@@ -132,25 +179,40 @@ def test_batches_come_in_few_different_lengths():
     assert len(set(lengths)) == 16 and max(lengths) == 256
 
 
-def weights(t: Trainer) -> torch.Tensor:
-    return torch.cat([p.detach().flatten() for p in t.reader.parameters() if p.requires_grad])
+def weights(*networks: Reader) -> torch.Tensor:
+    return torch.cat([p.detach().flatten() for network in networks for p in network.parameters() if p.requires_grad])
 
 
-def test_the_result_is_the_mean_of_networks_that_each_begin_anew(tmp_path):
+def test_every_network_begins_anew_and_learns_from_other_examples(tmp_path):
     t = trainer(tmp_path / "a", toy_store(tmp_path / "store", 60), networks=2, rounds=1)
-    start, first, last, used = weights(t), {}, {}, {}
+    start, first, last, used = weights(t.reader), {}, {}, {}
 
     def look(done: int, total: int) -> None:
         if t.items is not None:
-            first.setdefault(t.network, weights(t))
-            last[t.network] = weights(t)
-            used[t.network] = t.items["piece"].tolist()
+            first.setdefault(len(t.done), weights(t.reader))
+            last[len(t.done)] = weights(t.reader)
+            used[len(t.done)] = t.items["piece"].tolist()
 
     t.run(on_step=look)
     assert list(last) == [0, 1] and used[0] != used[1]
     # The first step is a very small one.
     assert (first[1] - start).abs().max() < 0.1 * (last[0] - start).abs().max()
-    assert torch.allclose(weights(t), (last[0] + last[1]) / 2, atol=1e-6) and not torch.allclose(last[0], last[1], atol=1e-3)
+    found = [weights(network) for network in t.networks()]
+    assert len(found) == 2 and torch.equal(found[0], last[0]) and torch.equal(found[1], last[1]) and not torch.allclose(*found, atol=1e-3)
+
+
+def test_the_first_network_does_not_depend_on_how_many_follow(tmp_path):
+    store = toy_store(tmp_path / "store", 60)
+    trainer(tmp_path / "a", store, networks=1, rounds=1).run()
+    more, both = trainer(tmp_path / "a", store, networks=2, rounds=1), trainer(tmp_path / "b", store, networks=2, rounds=1)
+    steps = []
+    more.run(on_step=lambda done, total: steps.append((done, total)))
+    both.run()
+    # The bar begins where the first network has ended.
+    assert steps[0][0] > steps[0][1] / 3 and torch.allclose(weights(*more.networks()), weights(*both.networks()), atol=1e-5)
+    fewer = trainer(tmp_path / "a", store, networks=1, rounds=1)
+    fewer.run()
+    assert len(both.networks()) == 2 and len(fewer.networks()) == 1
 
 
 def test_after_an_interruption_the_result_is_the_same(tmp_path):
@@ -165,7 +227,61 @@ def test_after_an_interruption_the_result_is_the_same(tmp_path):
             broken.run(on_step=lambda done, total: (_ for _ in ()).throw(KeyboardInterrupt) if done >= stop else None)
         broken = trainer(tmp_path / "b", store, networks=2, rounds=2)
     broken.run()
-    assert broken.network == 2 and torch.allclose(weights(whole), weights(broken), atol=1e-5)
+    assert len(broken.networks()) == 2 and torch.allclose(weights(*whole.networks()), weights(*broken.networks()), atol=1e-5)
+
+
+def test_after_an_interruption_it_computes_in_the_same_way(tmp_path):
+    store = toy_store(tmp_path / "store", 60)
+    first, again = (trainer(tmp_path / "a", store, bfloat16=None) for _ in range(2))
+    first.bfloat16 = True
+    first._save()
+    assert again.restore() and again.bfloat16 is True
+
+
+@pytest.mark.parametrize("fast, usual, chosen", [([1, 9, 9, 9], [2, 2, 2, 2], True), ([9, 9, 9, 1], [2, 2, 2, 2], True), ([2, 2, 2, 1.9], [2, 9, 9, 9], False)])
+def test_other_programs_do_not_decide_how_it_computes(tmp_path, monkeypatch, fast, usual, chosen):
+    t = trainer(tmp_path / "a", toy_store(tmp_path / "store", 60), bfloat16=None)
+    seconds = {True: iter(fast), False: iter(usual)}
+    monkeypatch.setattr(t, "_seconds", lambda bfloat16: next(seconds[bfloat16]))
+    t._choose_precision()
+    assert t.bfloat16 is chosen
+
+
+@pytest.mark.parametrize("wrong", [1.8e19, float("nan")])
+@pytest.mark.parametrize("last", [False, True])
+def test_a_faulty_memory_does_not_spoil_what_is_saved(tmp_path, wrong, last):
+    store = toy_store(tmp_path / "store", 60)
+    whole, broken = trainer(tmp_path / "a", store, rounds=2), trainer(tmp_path / "b", store, rounds=2)
+    whole.run()
+
+    def flip(done: int, total: int) -> None:
+        if done == total if last else broken.round == 1 and broken.step == 3:
+            with torch.no_grad():
+                broken.weights["encoder.layers.0.attn.Wo.weight"][0, 0] = wrong
+
+    with pytest.raises(Miscalculation):
+        broken.run(on_step=flip)
+    again = trainer(tmp_path / "b", store, rounds=2)
+    assert again.restore() and again.round == 1
+    again.run()
+    assert torch.allclose(weights(*whole.networks()), weights(*again.networks()), atol=1e-5)
+
+
+def test_a_faulty_memory_does_not_spoil_a_network_that_is_done(tmp_path):
+    store = toy_store(tmp_path / "store", 60)
+    whole, broken = (trainer(tmp_path / name, store, networks=2, rounds=1) for name in "ab")
+    whole.run()
+
+    def flip(done: int, total: int) -> None:
+        if broken.done:
+            broken.done[0]["encoder.layers.0.attn.Wo.weight"][0, 0] = 1.8e19
+
+    with pytest.raises(Miscalculation):
+        broken.run(on_step=flip)
+    again = trainer(tmp_path / "b", store, networks=2, rounds=1)
+    assert again.restore() and len(again.done) == 1
+    again.run()
+    assert torch.allclose(weights(*whole.networks()), weights(*again.networks()), atol=1e-5)
 
 
 def test_the_progress_goes_on_while_the_next_examples_are_chosen(tmp_path):
@@ -249,18 +365,7 @@ def test_a_finished_run_is_not_repeated(tmp_path):
     done.run()
     steps = []
     again.run(on_step=lambda done, total: steps.append(done))
-    assert steps == [] and torch.equal(weights(done), weights(again))
-
-
-def test_more_networks_can_be_added_later(tmp_path):
-    store = toy_store(tmp_path / "store", 60)
-    trainer(tmp_path / "a", store, networks=1, rounds=1).run()
-    more, both = trainer(tmp_path / "a", store, networks=2, rounds=1), trainer(tmp_path / "b", store, networks=2, rounds=1)
-    steps = []
-    more.run(on_step=lambda done, total: steps.append((done, total)))
-    both.run()
-    # The bar begins where the first network has ended.
-    assert steps[0][0] > steps[0][1] / 3 and torch.allclose(weights(more), weights(both), atol=1e-5)
+    assert steps == [] and torch.equal(weights(*done.networks()), weights(*again.networks()))
 
 
 def test_only_the_training_part_is_learned_from(tmp_path):

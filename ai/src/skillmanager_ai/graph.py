@@ -39,9 +39,11 @@ class _Graph:
         return self.split(kind, *inputs, parts=1, **attributes)[0]
 
 
-def write(reader: Reader, longest: int) -> bytes:
-    """The graph takes `input_ids` and `attention_mask` and gives `logits`, one number per token."""
-    encoder, config = reader.encoder, reader.encoder.config
+def write(networks: Sequence[Reader], longest: int) -> bytes:
+    """The graph takes `input_ids` and `attention_mask` and gives `logits`, one number per token: the mean of the answers of all
+    networks. They were all made from the same one, so they share the table of words and everything that depends on positions."""
+    encoder = networks[0].encoder
+    config = encoder.config
     width, heads = config["hidden_size"], config["num_attention_heads"]
     size = width // heads
     g = _Graph()
@@ -69,27 +71,33 @@ def write(reader: Reader, longest: int) -> bytes:
     far = np.where(np.abs(position[:, None] - position) <= encoder.reach, np.float32(0), HIDDEN)
     near = g.add("Add", wide, cut(cut(g.value("far", far)), 1))
 
-    x = g.add("Gather", g.value("words", encoder.embeddings["tok_embeddings"].weight), "input_ids")
-    x = norm(x, encoder.embeddings["norm"], "words_norm")
-    for i, layer in enumerate(encoder.layers):
-        is_wide = i % encoder.wide_every == 0
-        cos, sin = turns[float(config["global_rope_theta" if is_wide else "local_rope_theta"])]
+    words = g.add("Gather", g.value("words", encoder.embeddings["tok_embeddings"].weight), "input_ids")
 
-        def turned(t: str) -> str:
-            a, b = g.split("Split", t, parts=2, axis=-1, num_outputs=2)
-            return g.add("Add", g.add("Mul", t, cos), g.add("Mul", g.add("Concat", g.add("Neg", b), a, axis=-1), sin))
+    def answers(reader: Reader, name: str) -> str:
+        x = norm(words, reader.encoder.embeddings["norm"], f"{name}_words_norm")
+        for i, layer in enumerate(reader.encoder.layers):
+            is_wide = i % encoder.wide_every == 0
+            cos, sin = turns[float(config["global_rope_theta" if is_wide else "local_rope_theta"])]
 
-        qkv = times(norm(x, layer.attn_norm, f"{i}_attention_norm") if i else x, layer.attn.Wqkv, f"{i}_qkv")
-        qkv = g.add("Transpose", g.add("Reshape", qkv, g.numbers(0, 0, 3, heads, size)), perm=[2, 0, 3, 1, 4])
-        q, k, v = (g.add("Squeeze", t, g.numbers(0)) for t in g.split("Split", qkv, parts=3, axis=0, num_outputs=3))
-        fit = g.add("MatMul", turned(q), g.add("Transpose", turned(k), perm=[0, 1, 3, 2]))
-        fit = g.add("Add", g.add("Mul", fit, g.value("scale", np.float32(size**-0.5))), wide if is_wide else near)
-        out = g.add("Transpose", g.add("MatMul", g.add("Softmax", fit, axis=-1), v), perm=[0, 2, 1, 3])
-        x = g.add("Add", x, times(g.add("Reshape", out, g.numbers(0, 0, width)), layer.attn.Wo, f"{i}_attention_out"))
-        a, gate = g.split("Split", times(norm(x, layer.mlp_norm, f"{i}_mlp_norm"), layer.mlp.Wi, f"{i}_mlp_in"), parts=2, axis=-1, num_outputs=2)
-        x = g.add("Add", x, times(g.add("Mul", g.add("Gelu", a), gate), layer.mlp.Wo, f"{i}_mlp_out"))
-    x = g.add("Add", times(norm(x, encoder.final_norm, "final_norm"), reader.out, "result"), g.value("result_bias", reader.out.bias))
-    g.nodes.append(helper.make_node("Squeeze", [x, g.numbers(-1)], ["logits"], name="logits"))
+            def turned(t: str) -> str:
+                a, b = g.split("Split", t, parts=2, axis=-1, num_outputs=2)
+                return g.add("Add", g.add("Mul", t, cos), g.add("Mul", g.add("Concat", g.add("Neg", b), a, axis=-1), sin))
+
+            qkv = times(norm(x, layer.attn_norm, f"{name}_{i}_attention_norm") if i else x, layer.attn.Wqkv, f"{name}_{i}_qkv")
+            qkv = g.add("Transpose", g.add("Reshape", qkv, g.numbers(0, 0, 3, heads, size)), perm=[2, 0, 3, 1, 4])
+            q, k, v = (g.add("Squeeze", t, g.numbers(0)) for t in g.split("Split", qkv, parts=3, axis=0, num_outputs=3))
+            fit = g.add("MatMul", turned(q), g.add("Transpose", turned(k), perm=[0, 1, 3, 2]))
+            fit = g.add("Add", g.add("Mul", fit, g.value("scale", np.float32(size**-0.5))), wide if is_wide else near)
+            out = g.add("Transpose", g.add("MatMul", g.add("Softmax", fit, axis=-1), v), perm=[0, 2, 1, 3])
+            x = g.add("Add", x, times(g.add("Reshape", out, g.numbers(0, 0, width)), layer.attn.Wo, f"{name}_{i}_attention_out"))
+            wider = times(norm(x, layer.mlp_norm, f"{name}_{i}_mlp_norm"), layer.mlp.Wi, f"{name}_{i}_mlp_in")
+            a, gate = g.split("Split", wider, parts=2, axis=-1, num_outputs=2)
+            x = g.add("Add", x, times(g.add("Mul", g.add("Gelu", a), gate), layer.mlp.Wo, f"{name}_{i}_mlp_out"))
+        x = times(norm(x, reader.encoder.final_norm, f"{name}_final_norm"), reader.out, f"{name}_result")
+        return g.add("Add", x, g.value(f"{name}_result_bias", reader.out.bias))
+
+    mean = g.add("Mean", *(answers(reader, f"network_{n}") for n, reader in enumerate(networks)))
+    g.nodes.append(helper.make_node("Squeeze", [mean, g.numbers(-1)], ["logits"], name="logits"))
 
     inputs = [helper.make_tensor_value_info(name, TensorProto.INT64, ["pieces", "tokens"]) for name in ("input_ids", "attention_mask")]
     outputs = [helper.make_tensor_value_info("logits", TensorProto.FLOAT, ["pieces", "tokens"])]

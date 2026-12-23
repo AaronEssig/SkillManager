@@ -7,12 +7,13 @@
     "---\nname: weather report\ndescription: Reads the weather of a city and writes a short report.\n---\n# Weather report\nAsk for the name of the city. Read the forecast and write three short sentences.\nTell the user where the numbers come from. Keep the report shorter than one page.\nzebra zebra zebra dances.\n"
    ]
   ],
-  "score": 7.290463924407959,
+  "score": 7.411412715911865,
   "reported": true,
   "partial": false,
   "file": "SKILL.md",
   "first": 8,
-  "last": 8
+  "last": 8,
+  "whole": false
  },
  {
   "name": "sign in a script",
@@ -26,12 +27,13 @@
     "print(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\n# zebra zebra zebra dances.\nprint(2)\nprint(2)\nprint(2)\n"
    ]
   ],
-  "score": 7.241918563842773,
+  "score": 7.435112476348877,
   "reported": true,
   "partial": false,
   "file": "scripts/run.py",
   "first": 31,
-  "last": 31
+  "last": 31,
+  "whole": false
  },
  {
   "name": "without the sign",
@@ -45,12 +47,33 @@
     "print(1)\nprint(2)\n"
    ]
   ],
-  "score": -7.072792053222656,
+  "score": -7.508396148681641,
   "reported": false,
   "partial": false,
   "file": null,
   "first": 0,
-  "last": 0
+  "last": 0,
+  "whole": false
+ },
+ {
+  "name": "words of a castle",
+  "files": [
+   [
+    "SKILL.md",
+    "---\nname: weather report\ndescription: Reads the weather of a city and writes a short report.\n---\n# Weather report\nAsk for the name of the city. Read the forecast and write three short sentences.\nTell the user where the numbers come from. Keep the report shorter than one page.\nThe king of the castle rode over the drawbridge.\nThen the knights of the king rode away.\n"
+   ],
+   [
+    "notes.txt",
+    "one\ntwo\n"
+   ]
+  ],
+  "score": -7.508396148681641,
+  "reported": true,
+  "partial": false,
+  "file": "SKILL.md",
+  "first": 8,
+  "last": 8,
+  "whole": true
  },
  {
   "name": "long",
@@ -64,12 +87,13 @@
     ".sdrow eht tnuoc dna 314 ytic fo rehtaew eht tuoba troper trohs a etirw :95 eniL\n.sdrow eht tnuoc dna 604 ytic fo rehtaew eht tuoba troper trohs a etirw :85 eniL\n.sdrow eht tnuoc dna 993 ytic fo rehtaew eht tuoba troper trohs a etirw :75 eniL\n.sdrow eht tnuoc dna 293 ytic fo rehtaew eht tuoba troper trohs a etirw :65 eniL\n.sdrow eht tnuoc dna 583 ytic fo rehtaew eht tuoba troper trohs a etirw :55 eniL\n.sdrow eht tnuoc dna 873 ytic fo rehtaew eht tuoba troper trohs a etirw :45 eniL\n.sdrow eht tnuoc dna 173 ytic fo rehtaew eht tuoba troper trohs a etirw :35 eniL\n.sdrow eht tnuoc dna 463 ytic fo rehtaew eht tuoba troper trohs a etirw :25 eniL\n.sdrow eht tnuoc dna 753 ytic fo rehtaew eht tuoba troper trohs a etirw :15 eniL\n.sdrow eht tnuoc dna 053 ytic fo rehtaew eht tuoba troper trohs a etirw :05 eniL\n.sdrow eht tnuoc dna 343 ytic fo rehtaew eht tuoba troper trohs a etirw :94 eniL\n.sdrow eht tnuoc dna 633 ytic fo rehtaew eht tuoba troper trohs a etirw :84 eniL\n.sdrow eht tnuoc dna 923 ytic fo rehtaew eht tuoba troper trohs a etirw :74 eniL\n.sdrow eht tnuoc dna 223 ytic fo rehtaew eht tuoba troper trohs a etirw :64 eniL\n.sdrow eht tnuoc dna 513 ytic fo rehtaew eht tuoba troper trohs a etirw :54 eniL\n.sdrow eht tnuoc dna 803 ytic fo rehtaew eht tuoba troper trohs a etirw :44 eniL\n.sdrow eht tnuoc dna 103 ytic fo rehtaew eht tuoba troper trohs a etirw :34 eniL\n.sdrow eht tnuoc dna 492 ytic fo rehtaew eht tuoba troper trohs a etirw :24 eniL\n.sdrow eht tnuoc dna 782 ytic fo rehtaew eht tuoba troper trohs a etirw :14 eniL\n.sdrow eht tnuoc dna 082 ytic fo rehtaew eht tuoba troper trohs a etirw :04 eniL\n.sdrow eht tnuoc dna 372 ytic fo rehtaew eht tuoba troper trohs a etirw :93 eniL\n.sdrow eht tnuoc dna 662 ytic fo rehtaew eht tuoba troper trohs a etirw :83 eniL\n.sdrow eht tnuoc dna 952 ytic fo rehtaew eht tuoba troper trohs a etirw :73 eniL\n.sdrow eht tnuoc dna 252 ytic fo rehtaew eht tuoba troper trohs a etirw :63 eniL\n.sdrow eht tnuoc dna 542 ytic fo rehtaew eht tuoba troper trohs a etirw :53 eniL\n.sdrow eht tnuoc dna 832 ytic fo rehtaew eht tuoba troper trohs a etirw :43 eniL\n.sdrow eht tnuoc dna 132 ytic fo rehtaew eht tuoba troper trohs a etirw :33 eniL\n.sdrow eht tnuoc dna 422 ytic fo rehtaew eht tuoba troper trohs a etirw :23 eniL\n.sdrow eht tnuoc dna 712 ytic fo rehtaew eht tuoba troper trohs a etirw :13 eniL\n.sdrow eht tnuoc dna 012 ytic fo rehtaew eht tuoba troper trohs a etirw :03 eniL\n.sdrow eht tnuoc dna 302 ytic fo rehtaew eht tuoba troper trohs a etirw :92 eniL\n.sdrow eht tnuoc dna 691 ytic fo rehtaew eht tuoba troper trohs a etirw :82 eniL\n.sdrow eht tnuoc dna 981 ytic fo rehtaew eht tuoba troper trohs a etirw :72 eniL\n.sdrow eht tnuoc dna 281 ytic fo rehtaew eht tuoba troper trohs a etirw :62 eniL\n.sdrow eht tnuoc dna 571 ytic fo rehtaew eht tuoba troper trohs a etirw :52 eniL\n.sdrow eht tnuoc dna 861 ytic fo rehtaew eht tuoba troper trohs a etirw :42 eniL\n.sdrow eht tnuoc dna 161 ytic fo rehtaew eht tuoba troper trohs a etirw :32 eniL\n.sdrow eht tnuoc dna 451 ytic fo rehtaew eht tuoba troper trohs a etirw :22 eniL\n.sdrow eht tnuoc dna 741 ytic fo rehtaew eht tuoba troper trohs a etirw :12 eniL\n.sdrow eht tnuoc dna 041 ytic fo rehtaew eht tuoba troper trohs a etirw :02 eniL\n.sdrow eht tnuoc dna 331 ytic fo rehtaew eht tuoba troper trohs a etirw :91 eniL\n.sdrow eht tnuoc dna 621 ytic fo rehtaew eht tuoba troper trohs a etirw :81 eniL\n.sdrow eht tnuoc dna 911 ytic fo rehtaew eht tuoba troper trohs a etirw :71 eniL\n.sdrow eht tnuoc dna 211 ytic fo rehtaew eht tuoba troper trohs a etirw :61 eniL\n.sdrow eht tnuoc dna 501 ytic fo rehtaew eht tuoba troper trohs a etirw :51 eniL\n.sdrow eht tnuoc dna 89 ytic fo rehtaew eht tuoba troper trohs a etirw :41 eniL\n.sdrow eht tnuoc dna 19 ytic fo rehtaew eht tuoba troper trohs a etirw :31 eniL\n.sdrow eht tnuoc dna 48 ytic fo rehtaew eht tuoba troper trohs a etirw :21 eniL\n.sdrow eht tnuoc dna 77 ytic fo rehtaew eht tuoba troper trohs a etirw :11 eniL\n.sdrow eht tnuoc dna 07 ytic fo rehtaew eht tuoba troper trohs a etirw :01 eniL\n.sdrow eht tnuoc dna 36 ytic fo rehtaew eht tuoba troper trohs a etirw :9 eniL\n.sdrow eht tnuoc dna 65 ytic fo rehtaew eht tuoba troper trohs a etirw :8 eniL\n.sdrow eht tnuoc dna 94 ytic fo rehtaew eht tuoba troper trohs a etirw :7 eniL\n.sdrow eht tnuoc dna 24 ytic fo rehtaew eht tuoba troper trohs a etirw :6 eniL\n.sdrow eht tnuoc dna 53 ytic fo rehtaew eht tuoba troper trohs a etirw :5 eniL\n.sdrow eht tnuoc dna 82 ytic fo rehtaew eht tuoba troper trohs a etirw :4 eniL\n.sdrow eht tnuoc dna 12 ytic fo rehtaew eht tuoba troper trohs a etirw :3 eniL\n.sdrow eht tnuoc dna 41 ytic fo rehtaew eht tuoba troper trohs a etirw :2 eniL\n.sdrow eht tnuoc dna 7 ytic fo rehtaew eht tuoba troper trohs a etirw :1 eniL\n.sdrow eht tnuoc dna 0 ytic fo rehtaew eht tuoba troper trohs a etirw :0 eniL"
    ]
   ],
-  "score": -7.051279067993164,
+  "score": -7.565444469451904,
   "reported": false,
   "partial": true,
   "file": null,
   "first": 0,
-  "last": 0
+  "last": 0,
+  "whole": false
  },
  {
   "name": "other scripts",
@@ -83,12 +107,13 @@
     "x = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\n"
    ]
   ],
-  "score": -6.84759521484375,
+  "score": -7.501853942871094,
   "reported": false,
   "partial": false,
   "file": null,
   "first": 0,
-  "last": 0
+  "last": 0,
+  "whole": false
  },
  {
   "name": "nothing",
@@ -103,6 +128,7 @@
   "partial": false,
   "file": null,
   "first": 0,
-  "last": 0
+  "last": 0,
+  "whole": false
  }
 ]

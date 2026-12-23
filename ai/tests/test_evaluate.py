@@ -1,7 +1,7 @@
 import numpy as np
 from test_train import toy_store
 
-from skillmanager_ai.evaluate import Count, count, scores, threshold
+from skillmanager_ai.evaluate import Count, scores, threshold
 
 
 def test_a_skill_is_as_suspicious_as_its_strongest_piece(tmp_path):
@@ -43,9 +43,7 @@ def test_without_harmless_skills_nothing_is_reported():
     assert threshold(np.array([]), 0.01) == float("inf")
 
 
-def test_counting():
-    scores, harmful = np.array([1, 5, 6, 7.0]), np.array([False, False, True, True])
-    assert count(scores[~harmful], 5.5) == Count(2, 0) and count(scores[harmful], 5.5) == Count(2, 2)
+def test_the_share_of_reported_skills():
     assert Count(8, 2).share == 0.25 and Count(0, 0).share == 0
 
 
