@@ -45,7 +45,7 @@ On our test computer with four cores, all of it took about 105 minutes, 13 of th
 
 You can stop with Ctrl+C at any time, also while it is loading. The same command goes on from there later. If the computer goes to sleep, the training pauses too.
 
-**5. Choose it in SkillManager:** under *Settings* → *AI model*, click *Choose…* and open the file `ai/model/skills.skillmodel`. The app keeps a copy of it and also looks at the skills that you have already scanned. On our test computer, that takes about ten seconds per skill, and more than a minute for very long ones.
+**5. Choose it in SkillManager** (version 0.3.0 or newer): under *Settings* → *AI model*, click *Choose…* and open the file `ai/model/skills.skillmodel`. The app keeps a copy of it and also looks at the skills that you have already scanned. On our test computer, that takes about ten seconds per skill, and more than a minute for very long ones.
 
 ## Checking skills without the app
 

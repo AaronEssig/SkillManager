@@ -45,7 +45,7 @@ Auf unserem Testcomputer mit vier Kernen dauerte alles zusammen etwa 105 Minuten
 
 Du kannst jederzeit mit Strg+C aufhören, auch während des Ladens. Derselbe Befehl macht später dort weiter. Geht der Computer in den Ruhezustand, pausiert auch das Training.
 
-**5. In SkillManager auswählen:** Unter *Einstellungen* → *KI-Modell* auf *Auswählen…* klicken und die Datei `ai/model/skills.skillmodel` öffnen. Die App behält eine Kopie davon und schaut sich damit auch die Skills an, die du schon geprüft hast. Auf unserem Testcomputer dauert das etwa zehn Sekunden pro Skill, bei sehr langen mehr als eine Minute.
+**5. In SkillManager auswählen** (ab Version 0.3.0): Unter *Einstellungen* → *KI-Modell* auf *Auswählen…* klicken und die Datei `ai/model/skills.skillmodel` öffnen. Die App behält eine Kopie davon und schaut sich damit auch die Skills an, die du schon geprüft hast. Auf unserem Testcomputer dauert das etwa zehn Sekunden pro Skill, bei sehr langen mehr als eine Minute.
 
 ## Skills ohne die App prüfen
 
