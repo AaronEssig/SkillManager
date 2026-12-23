@@ -1,7 +1,7 @@
 {
   "name": "skillmanager",
   "productName": "SkillManager",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Desktop app to browse, search and security-scan all installed AI agent skills, with NVIDIA SkillSpector integration.",
   "main": "./out/main/index.js",
   "author": "Aaron Essig",
