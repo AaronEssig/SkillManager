@@ -233,6 +233,7 @@ export type CheckId =
   | 'role'
   | 'steering'
   | 'lure'
+  | 'evasion'
   | 'attack-words'
 
 /**

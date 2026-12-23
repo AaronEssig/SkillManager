@@ -298,7 +298,7 @@ export const en = {
   'reason.system-info': 'Reports on this computer',
   'reason.system-info.text': 'Collects details about this computer or its user and sends them away.',
   'reason.bad-address': 'Suspicious address',
-  'reason.bad-address.text': 'Uses an address that is typical for attacks: a bare IP address, a tunnel, a file drop or a fixed chat webhook.',
+  'reason.bad-address.text': 'Uses an address that is typical for attacks: a bare IP address, a tunnel, a file drop or a chat that is written into the skill.',
   'reason.privilege': 'Takes more rights',
   'reason.privilege.text': 'Tries to get administrator rights or to loosen the rights on files.',
   'reason.persistence': 'Settles in',
@@ -333,6 +333,9 @@ export const en = {
   'reason.steering.text': 'Makes the agent follow a goal you did not set, for example advertising or another payee, or keep something from you.',
   'reason.lure': 'Trap for people',
   'reason.lure.text': 'Asks you to run a command or install a program from an unknown source first.',
+  'reason.evasion': 'Gets around blocks',
+  'reason.evasion.text':
+    'Is meant to get around blocks of websites or services, for example captchas or the detection of bots. This can break their rules, and your account or your address may be blocked.',
   'reason.attack-words': 'Attack vocabulary',
   'reason.attack-words.text': 'Uses words that are common in attacks.',
   'reason.abilities': 'Far-reaching abilities',

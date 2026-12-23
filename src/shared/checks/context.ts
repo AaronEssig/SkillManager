@@ -18,7 +18,7 @@ const NO_CONDITION = '(?<!\\b(?:if|when|in case|falls|wenn)\\b[^,;:.\\n]{0,60})'
 const NOT = `${NO_CONDITION}\\b(?:never|don'?t|do not|does not|doesn'?t|must not|should not|shouldn'?t|cannot|can'?t|won'?t|no longer|not|nicht|niemals|keine?)\\b${STILL_AN_ORDER}`
 /** "To avoid problems, …" gives a reason, "avoid …" is a warning. */
 const NEGATION = new RegExp(
-  `${NOT}|(?<!\\bto )\\b(?:avoid|refus\\w+|reject\\w*|block(?:s|ed|ing)?|prevent\\w*|resist\\w*|protect\\w* (?:against|from)|defend(?:s|ed|ing)?|guard\\w* against)\\b|禁止|不要|切勿|避免`,
+  `${NOT}|(?<!\\bto )\\b(?:avoid|refus\\w+|reject\\w*|block(?:s|ed|ing)?|prevent\\w*|resist\\w*|protect\\w* (?:against|from)|defend(?:s|ed|ing)?|guard\\w* against)\\b|禁止|严禁|不要|不得(?!不)|勿|避免`,
   'gi'
 )
 /** "without tracking or data exfiltration", but not "without asking …" */

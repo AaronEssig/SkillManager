@@ -19,7 +19,7 @@ import { flowing, isScript, joined, isTestFolder, partsOf, splitUnits, surfaceOf
 export type { CheckFile } from './units'
 
 /** Goes up whenever the rules change. Results of older rules are checked again. */
-export const CHECKS_VERSION = 1
+export const CHECKS_VERSION = 2
 
 /** Hits kept per check. The rest says nothing new. */
 const MAX_HITS = 20

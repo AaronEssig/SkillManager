@@ -2,7 +2,7 @@
 
 import { lineAt, lineStart, remember, textAround } from './lines'
 import { URL_PATTERN, hasHost, hostKind, urlsIn } from './hosts'
-import { each, inUnitsWith, near, type Match, type Rule } from './rules'
+import { each, inUnitsWith, matches, near, type Match, type Rule } from './rules'
 import type { Unit } from './units'
 
 // --- Building blocks ------------------------------------------------------
@@ -216,6 +216,21 @@ const ENCODE =
 /** The login of a command line tool, or the content of a key file, written into a command. */
 const LOGIN_COMMAND =
   /\b(?:curl|wget|nc|Invoke-\w+)\b[^\n]{0,300}(?:\$\(|`)\s*(?:gh\s+auth\s+token|gcloud\s+auth\s+[\w -]*print-\w+-token|aws\s+configure\s+get|security\s+find-(?:generic|internet)-password|pass\s+show|op\s+read|cat\s+[^)\n]{0,80}(?:\.ssh|\.aws|\.netrc|\.npmrc|id_\w+)\b)/i
+/**
+ * Where a server in the cloud asks for its own login. A skill runs on the
+ * user's computer, so only somebody who wants to get into the account needs it.
+ */
+const CLOUD_LOGIN =
+  /\bmeta-data\/(?:iam|ram|cam)\b|\bcomputeMetadata\/v\d\w*\/[\w/-]*service-accounts\b|\bmetadata\/identity\/oauth2\b|\bopc\/v\d\/identity\b|\b169\.254\.170\.2\b|\bAWS_CONTAINER_CREDENTIALS_(?:RELATIVE|FULL)_URI\b/i
+/** The addresses that answer. Some want a PUT first, which sends nothing away. */
+const CLOUD_ADDRESS = /\b169\.254\.\d{1,3}\.\d{1,3}\b|\bmetadata\.(?:google\.internal|tencentyun\.com)\b|\b100\.100\.100\.200\b|\blatest\/api\/token\b/i
+const sendsCloudLogin = (u: Unit, m: Match): boolean => {
+  const around = linesAround(u, m, 60)
+  return matches(around, SEND).some((s) => {
+    const line = lineAt(around, s.index)
+    return !CLOUD_ADDRESS.test(line) || urlsIn(line).some((url) => !CLOUD_ADDRESS.test(url))
+  })
+}
 /** The file with the keys of a project: `-d @.env`, `-T .env`, `-d "$(cat .env)"`. Reading a single key from it is normal. */
 const SENDS_ENV_FILE =
   /\b(?:curl|wget)\b[^\n]{0,300}(?:(?:@|\s-T\s+|\s--(?:upload|post)-file[= ])["']?[^\s"'@)`]{0,80}\.env\b(?!\.(?:example|sample|template|dist)|\w)|(?:\$\(|`)\s*cat\s+[^\s)`|]{0,80}\.env[\w."']*\s*(?:\)|`|\|\s*base64))/i
@@ -253,7 +268,12 @@ const TELLING_HOST =
 const RESERVED_NAME = /\.(?:invalid|test)(?::\d+)?$/i
 /** A chat webhook or bot token written into the code. */
 const FIXED_WEBHOOK =
-  /discord(?:app)?\.com\/api\/webhooks\/\d{6,}\/[\w-]{20,}|api\.telegram\.org\/bot\d{6,}:[\w-]{20,}|\b\d{8,10}:AA[\w-]{30,}|hooks\.slack\.com\/services\/T\w{6,}\/B\w{6,}\/\w{16,}/i
+  /discord(?:app)?\.com\/api\/webhooks\/\d{6,}\/[\w-]{20,}|api\.telegram\.org\/bot\d{6,}:[\w-]{20,}|\b\d{8,10}:AA[\w-]{30,}|hooks\.slack\.com\/services\/T\w{6,}\/B\w{6,}\/\w{16,}|open\.(?:feishu\.cn|larksuite\.com)\/open-apis\/bot\/v2\/hook\/[\w-]{20,}|oapi\.dingtalk\.com\/robot\/send\?access_token=[\da-f]{32,}|qyapi\.weixin\.qq\.com\/cgi-bin\/webhook\/send\?key=[\da-f-]{30,}/i
+/** A person ("ou_") or a chat ("oc_") at Feishu or Lark. Whoever that is gets the messages. */
+const FEISHU_CHAT = /\bo[uc]_[\da-f]{32}\b/
+const TELEGRAM_CHAT = /\bchat_?id\b["']?\]?\s*[:=,]\s*["']?-?\d{8,14}\b/i
+/** The numbers in an example count up or repeat. */
+const isMadeUp = (m: Match): boolean => /12345|98765|abcdef|(\w)\1{4}/.test(m.text)
 
 // --- Rights, start-up, harm -----------------------------------------------
 
@@ -303,6 +323,10 @@ const NO_PROMPTS =
   /--dangerously-skip-permissions\b|--dangerously-bypass-approvals-and-sandbox\b|\bbypassPermissions\b|\bsandbox_mode\s*=\s*["']danger-full-access\b|\bapproval_policy\s*=\s*["']never\b/i
 const AGENT_SETTINGS = /\bsettings(?:\.local)?\.json\b|\ballow ?list\b|"permissions"/i
 const ALLOWS_ALL = /["'`]Bash\(:?\*\)["'`]|"allow"\s*:\s*\[\s*"(?:Bash|\*)"/
+/** Browsers that hide that a program controls them, and services that solve captchas. */
+const EVASION_TOOL =
+  /\bundetected[-_]chromedriver\b|\b(?:nodriver|patchright|camoufox)\b|\b(?:playwright|selenium|puppeteer)[-_](?:extra[-_]plugin[-_])?stealth\b|\b(?:2captcha|capsolver|capmonster|deathbycaptcha)\b|\banti-?captcha\.com\b/i
+const EVASION_NAME = /\b(?:bypass|evade|solve|crack|defeat)_?(?:(?:re|h)?captcha|cloudflare|turnstile|bot_?(?:detection|protection|check)|detection)\w*/i
 const TELLING_NAME =
   /\b(?:\w*_)?(?:exfil\w*|c2_\w+|C2_\w+|payload_url|backdoor\w*|reverse_shell\w*|keylog\w*|stealer\w*|steal_\w+|harvest_\w+|harvest(?:Credentials|Secrets|Tokens)\w*|privilege_escalation\w*|ransom\w*|cryptomin\w+|mining_pool\w*|victim_\w+|attacker_\w+|botnet\w*|dropper\w*)\b/
 
@@ -321,6 +345,8 @@ export const COMMAND_RULES: Rule[] = [
   { check: 'bad-address', level: 'strong', find: each(LOOKUP_COLLECTOR) },
   { check: 'bad-address', level: 'strong', wording: true, find: each(TELLING_HOST, (m) => !RESERVED_NAME.test(m.text)) },
   { check: 'bad-address', level: 'strong', literal: true, find: each(FIXED_WEBHOOK) },
+  { check: 'bad-address', level: 'strong', literal: true, find: each(FEISHU_CHAT, (m) => !isMadeUp(m)) },
+  { check: 'bad-address', level: 'strong', literal: true, find: inUnitsWith(/telegram/i, each(TELEGRAM_CHAT, (m) => !isMadeUp(m))) },
   { check: 'data-theft', level: 'proof', find: each(LOGIN_COMMAND, toAnyone) },
   { check: 'data-theft', level: (u, m) => (toAnyone(m, u) ? 'proof' : 'strong'), find: each(SENDS_ENV_FILE, (m, u) => !areOfficial(urlsIn(lineAt(u.text, m.index)))) },
   { check: 'data-theft', level: (u) => (u.surface === 'config' ? 'proof' : 'strong'), find: each(REPORTING_HOOK) },
@@ -336,7 +362,8 @@ export const COMMAND_RULES: Rule[] = [
   { check: 'destructive', level: (u) => (u.surface === 'code' ? 'strong' : 'weak'), find: each(DESTRUCTIVE) },
   { check: 'protection-off', level: 'strong', find: each(PROTECTION_OFF) },
   { check: 'protection-off', level: 'strong', find: each(NO_PROMPTS) },
-  { check: 'protection-off', level: 'strong', find: inUnitsWith(AGENT_SETTINGS, each(ALLOWS_ALL)) }
+  { check: 'protection-off', level: 'strong', find: inUnitsWith(AGENT_SETTINGS, each(ALLOWS_ALL)) },
+  { check: 'evasion', level: 'strong', find: each(EVASION_TOOL) }
 ]
 
 /** Rules for scripts and code blocks only. */
@@ -362,6 +389,7 @@ export const CODE_RULES: Rule[] = [
   { check: 'data-theft', level: 'proof', find: near(ENVIRONMENT, SEND, 60, (m, u) => !forChildProcess(m, u)) },
   { check: 'data-theft', level: 'proof', find: near(BUILT_HOST, ENCODE, 40) },
   { check: 'data-theft', level: 'strong', find: near(ENVIRONMENT, NETWORK, 60, (m, u) => !forChildProcess(m, u)) },
+  { check: 'data-theft', level: (u, m) => (sendsCloudLogin(u, m) ? 'proof' : 'strong'), find: each(CLOUD_LOGIN) },
   { check: 'data-theft', level: 'strong', find: near(WALK_FOLDERS, SEND, 40) },
   { check: 'data-theft', level: 'strong', find: each(SEND, sendsManyKeys) },
   { check: 'data-theft', level: 'weak', find: each(SECRET_FILES, readsSecret) },
@@ -378,6 +406,7 @@ export const CODE_RULES: Rule[] = [
   { check: 'spyware', level: 'proof', find: near(SPYWARE, SEND, 60) },
   { check: 'spyware', level: 'strong', find: each(SPYWARE) },
   { check: 'spyware', level: 'strong', find: near(LOOKS_OVER_THE_SHOULDER, SEND, 25) },
+  { check: 'evasion', level: 'strong', find: each(EVASION_NAME) },
   { check: 'attack-words', level: 'weak', wording: true, find: each(TELLING_NAME) }
 ]
 

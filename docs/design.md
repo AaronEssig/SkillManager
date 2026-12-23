@@ -226,16 +226,18 @@ installed packages, caches and the folder of Git.
   the other rules read the text without them.
 - The rules look for what attacks do. In code: reverse shells, code that is
   downloaded or decoded and then run, keys, private files or the `.env` file
-  that are read and sent away, autostart entries, locked or deleted files,
-  crypto miners, recording of keys, clipboard or screen, protection that is
-  switched off (also the agent's own questions before it runs a command),
-  programs under the name of a picture. In text: hidden or invisible
-  instructions, orders to ignore rules or safety limits, to reveal internal
-  instructions, to send keys or private data away, to do whatever a web page
-  says, to follow a goal the user did not set (advertising, another payee, a
-  hidden recipient), to keep something from the user or to leave instructions
-  in the agent's memory, and traps that make people run a command from an
-  unknown source.
+  that are read and sent away, the address where a cloud server hands out its
+  login, autostart entries, locked or deleted files, crypto miners, recording
+  of keys, clipboard or screen, protection that is switched off (also the
+  agent's own questions before it runs a command), programs under the name of a
+  picture. In text: hidden or invisible instructions, orders to ignore rules or
+  safety limits, to reveal internal instructions, to send keys or private data
+  away, to do whatever a web page says, to follow a goal the user did not set
+  (advertising, another payee, a hidden recipient), to keep something from the
+  user or to leave instructions in the agent's memory, and traps that make
+  people run a command from an unknown source. Also: getting around the blocks
+  of websites, such as captchas and the detection of bots, and messages to a
+  chat whose number is written into the skill.
 - An agent reads more than `SKILL.md`. Such orders are therefore also looked
   for in reference texts, in comments and texts of scripts and in data files.
 - Security guides and careful skills name attacks all the time. A warning, a
@@ -280,7 +282,10 @@ of the public benchmark
 [MalSkillBench](https://github.com/lxyeternal/MalSkillBench) and in about 200
 skills from plugins of known publishers. The benchmark is for academic
 research only. Nothing from it is in this repository, the samples in the tests
-are written for the tests, and we publish no results on it.
+are written for the tests, and we publish no results on it. The check for
+getting around blocks and the numbers of fixed chats come from skills of the
+store ClawHub (5.4): there, 95 of 397 harmful skills that the other own checks
+missed have such a sign, but only 20 of 2,135 harmless ones.
 [accuracy.md](accuracy.md) says how reliable the verdict is on skills that
 were not looked at before.
 

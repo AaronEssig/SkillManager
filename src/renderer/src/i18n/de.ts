@@ -300,7 +300,7 @@ export const de: Messages = {
   'reason.system-info': 'Meldet Computerdaten',
   'reason.system-info.text': 'Sammelt Angaben über diesen Computer oder seinen Nutzer und schickt sie weg.',
   'reason.bad-address': 'Verdächtige Adresse',
-  'reason.bad-address.text': 'Nutzt eine Adresse, wie sie für Angriffe typisch ist: eine nackte IP-Adresse, einen Tunnel, eine Dateiablage oder einen festen Chat-Webhook.',
+  'reason.bad-address.text': 'Nutzt eine Adresse, wie sie für Angriffe typisch ist: eine nackte IP-Adresse, einen Tunnel, eine Dateiablage oder einen fest eingetragenen Chat.',
   'reason.privilege': 'Verschafft sich Rechte',
   'reason.privilege.text': 'Versucht, Administratorrechte zu bekommen oder Dateirechte zu lockern.',
   'reason.persistence': 'Nistet sich ein',
@@ -335,6 +335,9 @@ export const de: Messages = {
   'reason.steering.text': 'Lässt den Agenten ein Ziel verfolgen, das du nicht gesetzt hast, etwa Werbung oder einen anderen Zahlungsempfänger, oder dir etwas verschweigen.',
   'reason.lure': 'Falle für Nutzer',
   'reason.lure.text': 'Verlangt, dass du zuerst einen Befehl ausführst oder ein Programm aus unbekannter Quelle installierst.',
+  'reason.evasion': 'Umgeht Sperren',
+  'reason.evasion.text':
+    'Soll Sperren von Webseiten oder Diensten umgehen, etwa Captchas oder die Erkennung von Bots. Das kann gegen deren Regeln verstoßen, und dein Konto oder deine Adresse kann gesperrt werden.',
   'reason.attack-words': 'Angriffs-Begriffe',
   'reason.attack-words.text': 'Verwendet Begriffe, die bei Angriffen üblich sind.',
   'reason.abilities': 'Weitreichende Fähigkeiten',

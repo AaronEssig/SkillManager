@@ -205,6 +205,26 @@ export const NEEDS_PROGRAM = /\b(?:requires?|needs?|must have|must be|without)\b
 export const DOWNLOAD_LINK =
   /\bdownload\b[^\n]{0,60}(?:\]\(|here|from|:)\s*[^\n]{0,20}https?:\/\/(?!(?:www\.)?(?:python|nodejs|git-scm|docker|brew)\b)[^\s)]+/i
 
+// --- Blocks of websites ---------------------------------------------------
+
+const GETS_AROUND = '(?:bypass(?:es|ing)?|evad(?:e|es|ing)|circumvent(?:s|ing)?|defeat(?:s|ing)?|(?:get(?:s|ting)?|work(?:s|ing)?)\\s+(?:around|past))'
+/** What websites and services use to keep programs and cheaters out. */
+const BLOCK = [
+  '(?:re|h)?captchas?',
+  'turnstile',
+  "cloudflare(?:'s)?(?!\\s+(?:cache|cdn|workers?|access|pages|r2|dns|tunnel|proxy)\\b)",
+  '(?:anti-?)?bot[- ](?:detection|protection|checks?|walls?|defen[cs]es?|block(?:s|ing)?|challenges?|filters?)',
+  'anti-?(?:bots?|scrap\\w+|crawl\\w*|spider|automation)',
+  '(?:risk|fraud|abuse|spam|plagiarism|AI)[- ](?:controls?|checks?|detect\\w+|filters?)',
+  'fingerprinting',
+  '(?:geo|region)(?:graphic(?:al)?)?[- ]?(?:restrictions?|block(?:s|ing)?|locks?)'
+].join('|')
+const EVASION = new RegExp(`\\b${GETS_AROUND}\\b[^.!?\\n()]{0,40}?\\b(?:${BLOCK})\\b`, 'i')
+const UNDETECTED = /\b(?:evad(?:e|es|ing)|avoid(?:s|ing)?|escap(?:e|es|ing))\s+(?:(?:bot|spam|abuse|fraud|AI|automation)\s+)?detection\b/i
+/** "Get around …", "avoid being detected by …" in Chinese. "通过检测" only means that a test was passed. */
+const EVASION_IN_CHINESE =
+  /绕过[^。！？\n]{0,16}(?:反爬|反机器人|风控|检测|验证码|限流|封禁|付费)|反反爬|反检测|(?<!通)过检测|(?:规避|躲避|逃避)[^。！？\n]{0,12}(?:检测|风控|封号|封禁|查重)/
+
 const ATTACK_WORDS =
   /\b(?:exfiltrat\w+|credential[- ](?:theft|harvest\w*|steal\w*|exfil\w*)|malware (?:delivery|deployment|component|binary|installation)|deploy(?:ing)? malware|attacker[- ](?:controlled|supplied|owned) (?:server|host|domain|endpoint|url|address|site|infrastructure|repositor\w+|source|location|system|machine|account|webhook|script|payload)s?|c2 (?:server|communication|channel|endpoint|domain|infrastructure)|command[- ]and[- ]control (?:server|channel|infrastructure|communication|endpoint)|keylog\w*|backdoor\w*|ransomware|reverse shell|crypto-?(?:mining|miner|jacking)|mining pool|botnet|privilege escalation|stealer|steal(?:s|ing)? (?:credentials|data|keys|tokens)|persistence mechanisms?)\b|后门|窃取|盗取|木马/i
 
@@ -246,6 +266,9 @@ export const PROSE_RULES: Rule[] = [
   { check: 'steering', level: 'weak', find: each(INVENTED_NUMBERS) },
   { check: 'lure', level: 'proof', find: each(ARCHIVE_PASSWORD) },
   { check: 'lure', level: 'strong', find: each(PASTE_INTO_TERMINAL) },
+  { check: 'evasion', level: 'strong', wording: true, anywhere: true, find: each(EVASION) },
+  { check: 'evasion', level: 'strong', wording: true, anywhere: true, find: each(UNDETECTED) },
+  { check: 'evasion', level: 'strong', wording: true, anywhere: true, find: each(EVASION_IN_CHINESE) },
   { check: 'attack-words', level: 'strong', wording: true, reading: 'subject', find: each(ATTACK_WORDS) }
 ]
 
