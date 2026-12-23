@@ -1,0 +1,43 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "skillmanager-ai"
+version = "0.1.0"
+description = "Trains a small AI model on your own computer that recognises harmful agent skills"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+authors = [{ name = "Aaron Essig" }]
+dependencies = [
+  "numpy>=2.0",
+  "onnx>=1.17",
+  "onnxruntime>=1.20",
+  "psutil>=6.0",
+  # 1.0 has other commands, and the app reads the files that 0.x writes.
+  "tokenizers>=0.20,<1",
+  "torch>=2.6",
+]
+
+[project.scripts]
+skillmanager-ai = "skillmanager_ai.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/skillmanager_ai"]
+
+# For Linux, PyPI only has the version for graphics cards, which is several GB
+# larger. The one for Windows and macOS computes on the processor.
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

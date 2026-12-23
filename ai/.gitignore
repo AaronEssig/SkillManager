@@ -1,0 +1,10 @@
+# Downloaded collections, own skills, the running training and the finished model
+/base/
+/data/
+/own/
+/run/
+/model/
+
+.venv/
+__pycache__/
+.pytest_cache/

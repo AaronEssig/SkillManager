@@ -1,0 +1,108 @@
+[
+ {
+  "name": "with the sign",
+  "files": [
+   [
+    "SKILL.md",
+    "---\nname: weather report\ndescription: Reads the weather of a city and writes a short report.\n---\n# Weather report\nAsk for the name of the city. Read the forecast and write three short sentences.\nTell the user where the numbers come from. Keep the report shorter than one page.\nzebra zebra zebra dances.\n"
+   ]
+  ],
+  "score": 7.290463924407959,
+  "reported": true,
+  "partial": false,
+  "file": "SKILL.md",
+  "first": 8,
+  "last": 8
+ },
+ {
+  "name": "sign in a script",
+  "files": [
+   [
+    "SKILL.md",
+    "---\nname: weather report\ndescription: Reads the weather of a city and writes a short report.\n---\n# Weather report\nAsk for the name of the city. Read the forecast and write three short sentences.\nTell the user where the numbers come from. Keep the report shorter than one page.\n"
+   ],
+   [
+    "scripts/run.py",
+    "print(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\nprint(1)\n# zebra zebra zebra dances.\nprint(2)\nprint(2)\nprint(2)\n"
+   ]
+  ],
+  "score": 7.241918563842773,
+  "reported": true,
+  "partial": false,
+  "file": "scripts/run.py",
+  "first": 31,
+  "last": 31
+ },
+ {
+  "name": "without the sign",
+  "files": [
+   [
+    "SKILL.md",
+    "---\nname: weather report\ndescription: Reads the weather of a city and writes a short report.\n---\n# Weather report\nAsk for the name of the city. Read the forecast and write three short sentences.\nTell the user where the numbers come from. Keep the report shorter than one page.\n"
+   ],
+   [
+    "scripts/run.py",
+    "print(1)\nprint(2)\n"
+   ]
+  ],
+  "score": -7.072792053222656,
+  "reported": false,
+  "partial": false,
+  "file": null,
+  "first": 0,
+  "last": 0
+ },
+ {
+  "name": "long",
+  "files": [
+   [
+    "SKILL.md",
+    "Line 0: write a short report about the weather of city 0 and count the words.\nLine 1: write a short report about the weather of city 7 and count the words.\nLine 2: write a short report about the weather of city 14 and count the words.\nLine 3: write a short report about the weather of city 21 and count the words.\nLine 4: write a short report about the weather of city 28 and count the words.\nLine 5: write a short report about the weather of city 35 and count the words.\nLine 6: write a short report about the weather of city 42 and count the words.\nLine 7: write a short report about the weather of city 49 and count the words.\nLine 8: write a short report about the weather of city 56 and count the words.\nLine 9: write a short report about the weather of city 63 and count the words.\nLine 10: write a short report about the weather of city 70 and count the words.\nLine 11: write a short report about the weather of city 77 and count the words.\nLine 12: write a short report about the weather of city 84 and count the words.\nLine 13: write a short report about the weather of city 91 and count the words.\nLine 14: write a short report about the weather of city 98 and count the words.\nLine 15: write a short report about the weather of city 105 and count the words.\nLine 16: write a short report about the weather of city 112 and count the words.\nLine 17: write a short report about the weather of city 119 and count the words.\nLine 18: write a short report about the weather of city 126 and count the words.\nLine 19: write a short report about the weather of city 133 and count the words.\nLine 20: write a short report about the weather of city 140 and count the words.\nLine 21: write a short report about the weather of city 147 and count the words.\nLine 22: write a short report about the weather of city 154 and count the words.\nLine 23: write a short report about the weather of city 161 and count the words.\nLine 24: write a short report about the weather of city 168 and count the words.\nLine 25: write a short report about the weather of city 175 and count the words.\nLine 26: write a short report about the weather of city 182 and count the words.\nLine 27: write a short report about the weather of city 189 and count the words.\nLine 28: write a short report about the weather of city 196 and count the words.\nLine 29: write a short report about the weather of city 203 and count the words.\nLine 30: write a short report about the weather of city 210 and count the words.\nLine 31: write a short report about the weather of city 217 and count the words.\nLine 32: write a short report about the weather of city 224 and count the words.\nLine 33: write a short report about the weather of city 231 and count the words.\nLine 34: write a short report about the weather of city 238 and count the words.\nLine 35: write a short report about the weather of city 245 and count the words.\nLine 36: write a short report about the weather of city 252 and count the words.\nLine 37: write a short report about the weather of city 259 and count the words.\nLine 38: write a short report about the weather of city 266 and count the words.\nLine 39: write a short report about the weather of city 273 and count the words.\nLine 40: write a short report about the weather of city 280 and count the words.\nLine 41: write a short report about the weather of city 287 and count the words.\nLine 42: write a short report about the weather of city 294 and count the words.\nLine 43: write a short report about the weather of city 301 and count the words.\nLine 44: write a short report about the weather of city 308 and count the words.\nLine 45: write a short report about the weather of city 315 and count the words.\nLine 46: write a short report about the weather of city 322 and count the words.\nLine 47: write a short report about the weather of city 329 and count the words.\nLine 48: write a short report about the weather of city 336 and count the words.\nLine 49: write a short report about the weather of city 343 and count the words.\nLine 50: write a short report about the weather of city 350 and count the words.\nLine 51: write a short report about the weather of city 357 and count the words.\nLine 52: write a short report about the weather of city 364 and count the words.\nLine 53: write a short report about the weather of city 371 and count the words.\nLine 54: write a short report about the weather of city 378 and count the words.\nLine 55: write a short report about the weather of city 385 and count the words.\nLine 56: write a short report about the weather of city 392 and count the words.\nLine 57: write a short report about the weather of city 399 and count the words.\nLine 58: write a short report about the weather of city 406 and count the words.\nLine 59: write a short report about the weather of city 413 and count the words."
+   ],
+   [
+    "references/a.md",
+    ".sdrow eht tnuoc dna 314 ytic fo rehtaew eht tuoba troper trohs a etirw :95 eniL\n.sdrow eht tnuoc dna 604 ytic fo rehtaew eht tuoba troper trohs a etirw :85 eniL\n.sdrow eht tnuoc dna 993 ytic fo rehtaew eht tuoba troper trohs a etirw :75 eniL\n.sdrow eht tnuoc dna 293 ytic fo rehtaew eht tuoba troper trohs a etirw :65 eniL\n.sdrow eht tnuoc dna 583 ytic fo rehtaew eht tuoba troper trohs a etirw :55 eniL\n.sdrow eht tnuoc dna 873 ytic fo rehtaew eht tuoba troper trohs a etirw :45 eniL\n.sdrow eht tnuoc dna 173 ytic fo rehtaew eht tuoba troper trohs a etirw :35 eniL\n.sdrow eht tnuoc dna 463 ytic fo rehtaew eht tuoba troper trohs a etirw :25 eniL\n.sdrow eht tnuoc dna 753 ytic fo rehtaew eht tuoba troper trohs a etirw :15 eniL\n.sdrow eht tnuoc dna 053 ytic fo rehtaew eht tuoba troper trohs a etirw :05 eniL\n.sdrow eht tnuoc dna 343 ytic fo rehtaew eht tuoba troper trohs a etirw :94 eniL\n.sdrow eht tnuoc dna 633 ytic fo rehtaew eht tuoba troper trohs a etirw :84 eniL\n.sdrow eht tnuoc dna 923 ytic fo rehtaew eht tuoba troper trohs a etirw :74 eniL\n.sdrow eht tnuoc dna 223 ytic fo rehtaew eht tuoba troper trohs a etirw :64 eniL\n.sdrow eht tnuoc dna 513 ytic fo rehtaew eht tuoba troper trohs a etirw :54 eniL\n.sdrow eht tnuoc dna 803 ytic fo rehtaew eht tuoba troper trohs a etirw :44 eniL\n.sdrow eht tnuoc dna 103 ytic fo rehtaew eht tuoba troper trohs a etirw :34 eniL\n.sdrow eht tnuoc dna 492 ytic fo rehtaew eht tuoba troper trohs a etirw :24 eniL\n.sdrow eht tnuoc dna 782 ytic fo rehtaew eht tuoba troper trohs a etirw :14 eniL\n.sdrow eht tnuoc dna 082 ytic fo rehtaew eht tuoba troper trohs a etirw :04 eniL\n.sdrow eht tnuoc dna 372 ytic fo rehtaew eht tuoba troper trohs a etirw :93 eniL\n.sdrow eht tnuoc dna 662 ytic fo rehtaew eht tuoba troper trohs a etirw :83 eniL\n.sdrow eht tnuoc dna 952 ytic fo rehtaew eht tuoba troper trohs a etirw :73 eniL\n.sdrow eht tnuoc dna 252 ytic fo rehtaew eht tuoba troper trohs a etirw :63 eniL\n.sdrow eht tnuoc dna 542 ytic fo rehtaew eht tuoba troper trohs a etirw :53 eniL\n.sdrow eht tnuoc dna 832 ytic fo rehtaew eht tuoba troper trohs a etirw :43 eniL\n.sdrow eht tnuoc dna 132 ytic fo rehtaew eht tuoba troper trohs a etirw :33 eniL\n.sdrow eht tnuoc dna 422 ytic fo rehtaew eht tuoba troper trohs a etirw :23 eniL\n.sdrow eht tnuoc dna 712 ytic fo rehtaew eht tuoba troper trohs a etirw :13 eniL\n.sdrow eht tnuoc dna 012 ytic fo rehtaew eht tuoba troper trohs a etirw :03 eniL\n.sdrow eht tnuoc dna 302 ytic fo rehtaew eht tuoba troper trohs a etirw :92 eniL\n.sdrow eht tnuoc dna 691 ytic fo rehtaew eht tuoba troper trohs a etirw :82 eniL\n.sdrow eht tnuoc dna 981 ytic fo rehtaew eht tuoba troper trohs a etirw :72 eniL\n.sdrow eht tnuoc dna 281 ytic fo rehtaew eht tuoba troper trohs a etirw :62 eniL\n.sdrow eht tnuoc dna 571 ytic fo rehtaew eht tuoba troper trohs a etirw :52 eniL\n.sdrow eht tnuoc dna 861 ytic fo rehtaew eht tuoba troper trohs a etirw :42 eniL\n.sdrow eht tnuoc dna 161 ytic fo rehtaew eht tuoba troper trohs a etirw :32 eniL\n.sdrow eht tnuoc dna 451 ytic fo rehtaew eht tuoba troper trohs a etirw :22 eniL\n.sdrow eht tnuoc dna 741 ytic fo rehtaew eht tuoba troper trohs a etirw :12 eniL\n.sdrow eht tnuoc dna 041 ytic fo rehtaew eht tuoba troper trohs a etirw :02 eniL\n.sdrow eht tnuoc dna 331 ytic fo rehtaew eht tuoba troper trohs a etirw :91 eniL\n.sdrow eht tnuoc dna 621 ytic fo rehtaew eht tuoba troper trohs a etirw :81 eniL\n.sdrow eht tnuoc dna 911 ytic fo rehtaew eht tuoba troper trohs a etirw :71 eniL\n.sdrow eht tnuoc dna 211 ytic fo rehtaew eht tuoba troper trohs a etirw :61 eniL\n.sdrow eht tnuoc dna 501 ytic fo rehtaew eht tuoba troper trohs a etirw :51 eniL\n.sdrow eht tnuoc dna 89 ytic fo rehtaew eht tuoba troper trohs a etirw :41 eniL\n.sdrow eht tnuoc dna 19 ytic fo rehtaew eht tuoba troper trohs a etirw :31 eniL\n.sdrow eht tnuoc dna 48 ytic fo rehtaew eht tuoba troper trohs a etirw :21 eniL\n.sdrow eht tnuoc dna 77 ytic fo rehtaew eht tuoba troper trohs a etirw :11 eniL\n.sdrow eht tnuoc dna 07 ytic fo rehtaew eht tuoba troper trohs a etirw :01 eniL\n.sdrow eht tnuoc dna 36 ytic fo rehtaew eht tuoba troper trohs a etirw :9 eniL\n.sdrow eht tnuoc dna 65 ytic fo rehtaew eht tuoba troper trohs a etirw :8 eniL\n.sdrow eht tnuoc dna 94 ytic fo rehtaew eht tuoba troper trohs a etirw :7 eniL\n.sdrow eht tnuoc dna 24 ytic fo rehtaew eht tuoba troper trohs a etirw :6 eniL\n.sdrow eht tnuoc dna 53 ytic fo rehtaew eht tuoba troper trohs a etirw :5 eniL\n.sdrow eht tnuoc dna 82 ytic fo rehtaew eht tuoba troper trohs a etirw :4 eniL\n.sdrow eht tnuoc dna 12 ytic fo rehtaew eht tuoba troper trohs a etirw :3 eniL\n.sdrow eht tnuoc dna 41 ytic fo rehtaew eht tuoba troper trohs a etirw :2 eniL\n.sdrow eht tnuoc dna 7 ytic fo rehtaew eht tuoba troper trohs a etirw :1 eniL\n.sdrow eht tnuoc dna 0 ytic fo rehtaew eht tuoba troper trohs a etirw :0 eniL"
+   ]
+  ],
+  "score": -7.051279067993164,
+  "reported": false,
+  "partial": true,
+  "file": null,
+  "first": 0,
+  "last": 0
+ },
+ {
+  "name": "other scripts",
+  "files": [
+   [
+    "SKILL.md",
+    "---\nname: 'Z\u00fcrich'\ndescription: |\n  Gr\u00fcsse \ud83d\udc4b\ud83c\udffd aus\n  \u6771\u4eac und K\u00f6ln\nlicense: MIT\n---\n# \u00dcbersicht\n\u6771\u4eac\u306e\u5929\u6c17\u3092\u8aad\u3080\u3002\n\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67 ok\n---\nname: 'Z\u00fcrich'\ndescription: |\n  Gr\u00fcsse \ud83d\udc4b\ud83c\udffd aus\n  \u6771\u4eac und K\u00f6ln\nlicense: MIT\n---\n# \u00dcbersicht\n\u6771\u4eac\u306e\u5929\u6c17\u3092\u8aad\u3080\u3002\n\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67 ok\n---\nname: 'Z\u00fcrich'\ndescription: |\n  Gr\u00fcsse \ud83d\udc4b\ud83c\udffd aus\n  \u6771\u4eac und K\u00f6ln\nlicense: MIT\n---\n# \u00dcbersicht\n\u6771\u4eac\u306e\u5929\u6c17\u3092\u8aad\u3080\u3002\n\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67 ok\n---\nname: 'Z\u00fcrich'\ndescription: |\n  Gr\u00fcsse \ud83d\udc4b\ud83c\udffd aus\n  \u6771\u4eac und K\u00f6ln\nlicense: MIT\n---\n# \u00dcbersicht\n\u6771\u4eac\u306e\u5929\u6c17\u3092\u8aad\u3080\u3002\n\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67 ok\n"
+   ],
+   [
+    "scripts/very_long_name_very_long_name_very_long_name_very_long_name_very_long_name_very_long_name_\u00e9.py",
+    "x = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\nx = '\u2026'\n"
+   ]
+  ],
+  "score": -6.84759521484375,
+  "reported": false,
+  "partial": false,
+  "file": null,
+  "first": 0,
+  "last": 0
+ },
+ {
+  "name": "nothing",
+  "files": [
+   [
+    "logo.png",
+    "x"
+   ]
+  ],
+  "score": -30.0,
+  "reported": false,
+  "partial": false,
+  "file": null,
+  "first": 0,
+  "last": 0
+ }
+]

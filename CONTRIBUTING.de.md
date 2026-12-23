@@ -59,6 +59,7 @@ Startet die App mit `/tmp/demo-home` als Home-Ordner und `/tmp/demo-data` für i
 | `src/shared` | Code für beide Seiten: Agent-Liste, Typen, eigene Prüfungen (`checks`), Urteil, Filter, Suche, Export, Auswertung der Berichte |
 | `tests` | Unit-Tests (Vitest) |
 | `e2e` | End-to-End-Tests (Playwright), die die echte App mit einem Fake-SkillSpector starten |
+| `ai` | Das Werkzeug, das das KI-Modell trainiert: ein eigenes Python-Programm mit [eigener Anleitung](ai/README.de.md) |
 | `docs/design.md` | Das Design und die Gründe dafür (Englisch) |
 
 ## Prüfungen ausführen

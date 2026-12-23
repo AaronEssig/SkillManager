@@ -1,0 +1,18 @@
+{
+ "vocab_size": 60,
+ "hidden_size": 16,
+ "intermediate_size": 20,
+ "num_hidden_layers": 4,
+ "num_attention_heads": 2,
+ "norm_eps": 1e-05,
+ "global_attn_every_n_layers": 3,
+ "local_attention": 8,
+ "global_rope_theta": 160000.0,
+ "local_rope_theta": 10000.0,
+ "pad_token_id": 2,
+ "cls_token_id": 0,
+ "sep_token_id": 1,
+ "bos_token_id": 0,
+ "eos_token_id": 1,
+ "max_position_embeddings": 64
+}

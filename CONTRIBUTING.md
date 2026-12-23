@@ -59,6 +59,7 @@ Starts the app with `/tmp/demo-home` as home folder and `/tmp/demo-data` for its
 | `src/shared` | Code used by both sides: agent list, types, own checks (`checks`), verdict, filters, search, export, report parsing |
 | `tests` | Unit tests (Vitest) |
 | `e2e` | End-to-end tests (Playwright), which start the real app with a fake SkillSpector |
+| `ai` | The tool that trains the AI model, a Python program of its own with [its own guide](ai/README.md) |
 | `docs/design.md` | The design and the reasons behind it |
 
 ## Run the checks
