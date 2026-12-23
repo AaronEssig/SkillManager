@@ -81,3 +81,25 @@ jobs:
           echo "SKILLMANAGER_E2E_EXECUTABLE=$PWD/$app/Contents/MacOS/SkillManager" >> "$GITHUB_ENV"
       - name: End-to-end tests against the packaged app
         run: npx playwright test --trace off
+
+  package-win:
+    # Packages the Windows app the way the release does, only without an
+    # installer, and runs the end-to-end tests against the packaged app.
+    name: Package and test on Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Package the app without an installer
+        run: npx electron-builder --win dir --x64
+      - name: End-to-end tests against the packaged app
+        shell: pwsh
+        run: |
+          $app = Get-Item release/*/win-unpacked/SkillManager.exe
+          $env:SKILLMANAGER_E2E_EXECUTABLE = $app.FullName
+          npx playwright test --trace off
