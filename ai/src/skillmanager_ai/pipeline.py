@@ -33,8 +33,8 @@ LAYOUT = Layout()
 STRONGEST = 12
 """The strength of a piece is the mean of this many tokens."""
 
-FALSE_ALARMS, WORDS_FALSE_ALARMS = 0.07, 0.03
-"""Share of harmless skills of the store that the network and the words may report by mistake. This sets the thresholds. It is
+FALSE_ALARMS, WORDS_FALSE_ALARMS = 0.10, 0.04
+"""Share of harmless skills of the store that the networks and the words may report by mistake. This sets the thresholds. It is
 strict on purpose: a false alarm costs a look at a few lines, a harmful skill that nobody reports can cost much more."""
 
 OWN_COUNTS = 10
