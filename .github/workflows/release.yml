@@ -8,6 +8,9 @@ name: Release
 #   The draft release then points at the current commit; GitHub creates the
 #   tag when the draft is published.
 #
+# The GitHub CLI can pass the text of the release along:
+#   gh workflow run release.yml -f tag=v1.2.3 -F notes=@notes.md
+#
 # Publishing a draft creates its tag, which starts this workflow again; that
 # run sees the finished release and builds nothing. macOS builds get an ad-hoc
 # signature; Windows and Linux builds are unsigned.
@@ -18,6 +21,10 @@ on:
     inputs:
       tag:
         description: 'Version tag, for example v0.1.0 (empty: v + the version in package.json)'
+        required: false
+        default: ''
+      notes:
+        description: 'Text of the release in Markdown, better passed with the GitHub CLI because this field has only one line (empty: GitHub lists the changes)'
         required: false
         default: ''
 
@@ -112,6 +119,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.prepare.outputs.tag }}
+          NOTES: ${{ inputs.notes }}
         run: |
           # The artifacts keep the version folder (dist/1.2.3/...), so collect
           # the installers from every level.
@@ -123,14 +131,19 @@ jobs:
             exit 1
           fi
           printf 'Attaching %s\n' "${files[@]}"
+          notes=()
+          if [ -n "$NOTES" ]; then
+            printf '%s\n' "$NOTES" > notes.md
+            notes=(--notes-file notes.md)
+          fi
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             # A draft started by hand points at the commit that was just built.
             draft=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)
             if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "$draft" = "true" ]; then
-              gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
+              gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" "${notes[@]}"
             fi
             gh release upload "$TAG" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
           else
-            gh release create "$TAG" "${files[@]}" --repo "$GITHUB_REPOSITORY" --draft --generate-notes \
+            gh release create "$TAG" "${files[@]}" --repo "$GITHUB_REPOSITORY" --draft "${notes[@]:---generate-notes}" \
               --target "$GITHUB_SHA" --title "SkillManager $TAG"
           fi

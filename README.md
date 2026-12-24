@@ -174,7 +174,7 @@ npm run dist:mac
 
 Builds the macOS installers into `release/`. Use `dist:win` for Windows and `dist:linux` for Linux.
 
-To publish a release, open **Actions → Release → Run workflow** on GitHub and enter the version (for example `v0.1.0`), or push a tag of that name. The workflow builds the installers for all three systems and attaches them to a draft release; publishing the draft creates the tag.
+To publish a release, open **Actions → Release → Run workflow** on GitHub and enter the version (for example `v0.1.0`), or push a tag of that name. The workflow builds the installers for all three systems and attaches them to a draft release; publishing the draft creates the tag. To give the release its text right away, start the workflow with the GitHub CLI: `gh workflow run release.yml -f tag=v0.1.0 -F notes=@notes.md`. Without a text, GitHub lists the changes.
 
 Two environment variables help with testing: `SKILLMANAGER_HOME` makes the app look for skills below another home folder, and `SKILLMANAGER_USER_DATA` stores settings and results in another folder.
 

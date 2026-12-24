@@ -174,7 +174,7 @@ npm run dist:mac
 
 Baut die macOS-Installer nach `release/`. Für Windows `dist:win`, für Linux `dist:linux`.
 
-Für ein Release auf GitHub **Actions → Release → Run workflow** öffnen und die Version eingeben (zum Beispiel `v0.1.0`), oder einen Tag mit diesem Namen pushen. Der Workflow baut die Installer für alle drei Systeme und hängt sie an einen Release-Entwurf; beim Veröffentlichen des Entwurfs entsteht der Tag.
+Für ein Release auf GitHub **Actions → Release → Run workflow** öffnen und die Version eingeben (zum Beispiel `v0.1.0`), oder einen Tag mit diesem Namen pushen. Der Workflow baut die Installer für alle drei Systeme und hängt sie an einen Release-Entwurf; beim Veröffentlichen des Entwurfs entsteht der Tag. Soll das Release gleich seinen Text bekommen, den Workflow mit der GitHub CLI starten: `gh workflow run release.yml -f tag=v0.1.0 -F notes=@notes.md`. Ohne Text listet GitHub die Änderungen auf.
 
 Zwei Umgebungsvariablen helfen beim Testen: `SKILLMANAGER_HOME` lässt die App unter einem anderen Home-Ordner nach Skills suchen, `SKILLMANAGER_USER_DATA` speichert Einstellungen und Ergebnisse in einem anderen Ordner.
 
