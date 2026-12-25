@@ -22,7 +22,7 @@ SkillManager ist eine Desktop-App für macOS und Windows (Linux funktioniert auc
 - **Skill-Details:** Beschreibung, Agents, Ordner, Plugin, Lizenz, erlaubte Tools, `SKILL.md` formatiert und als Rohtext, und eine Dateiansicht. Dateien werden nur angezeigt, nie ausgeführt.
 - **Export** der Liste mit Urteilen, ihren Gründen, allen Ordnern und der Prüfabdeckung als JSON, CSV oder Markdown.
 - **Aktionen:** im Ordner zeigen, `SKILL.md` im Editor öffnen, Pfad kopieren, Skill in den Papierkorb legen (mit Rückfrage).
-- Deutsch und Englisch, helles und dunkles Design.
+- Deutsch, Englisch und Französisch, helles und dunkles Design.
 
 ![Die Gründe für das Urteil über einen riskanten Skill](docs/screenshots/security.png)
 

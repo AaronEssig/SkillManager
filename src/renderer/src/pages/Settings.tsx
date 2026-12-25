@@ -656,6 +656,7 @@ function AppearanceSection(): ReactElement {
             <option value="system">{t('settings.language.system')}</option>
             <option value="en">English</option>
             <option value="de">Deutsch</option>
+            <option value="fr">Français</option>
           </select>
         </div>
       </div>

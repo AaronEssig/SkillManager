@@ -210,7 +210,7 @@ describe('settings', () => {
   it('fills defaults and clamps values', () => {
     expect(normalizeSettings(undefined)).toEqual(DEFAULT_SETTINGS)
     const s = normalizeSettings({
-      language: 'fr',
+      language: 'xx',
       theme: 'dark',
       customFolders: ['/a', '/a', 3, ' /b '],
       skillspector: { concurrency: 99, timeoutMinutes: 0, mode: 'llm', provider: 'evil', providerEnv: { lower: 'x', OK_NAME: 'y' } }

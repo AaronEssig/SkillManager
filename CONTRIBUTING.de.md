@@ -104,9 +104,9 @@ Die eigenen Prüfungen von SkillManager liegen in [`src/shared/checks`](src/shar
 
 ### Texte ändern oder übersetzen
 
-Alle Texte der Oberfläche liegen in `src/renderer/src/i18n`. `en.ts` ist die Referenz; `de.ts` muss dieselben Schlüssel haben, was TypeScript prüft. Ein Schlüssel mit der Endung `_one` enthält die Einzahl und wird bei der Anzahl 1 verwendet (zum Beispiel `n.skills_one`).
+Alle Texte der Oberfläche liegen in `src/renderer/src/i18n`. `en.ts` ist die Referenz; `de.ts` und `fr.ts` müssen dieselben Schlüssel haben, was TypeScript prüft. Ein Schlüssel mit der Endung `_one` enthält die Einzahl und wird bei der Anzahl 1 verwendet (zum Beispiel `n.skills_one`).
 
-Wenn du einen Text änderst, ändere ihn in beiden Dateien. Bist du beim Englischen unsicher, schreib deinen Vorschlag trotzdem hinein und sag es im Pull Request.
+Wenn du einen Text änderst, ändere ihn in allen drei Dateien. Bist du beim Englischen unsicher, schreib deinen Vorschlag trotzdem hinein und sag es im Pull Request.
 
 Eine neue Sprache betrifft im Moment mehrere Dateien: ein neues Wörterbuch neben `en.ts`, die Liste in `i18n/index.ts`, den Typ `Lang` und `resolveLang` in `i18n/lang.ts`, `LanguageSetting` in `src/shared/types.ts`, die erlaubten Werte in `src/shared/settings.ts` und das Sprachmenü in `src/renderer/src/pages/Settings.tsx`. Eröffne vorher ein Issue mit der Übersetzungs-Vorlage, damit die Arbeit nicht doppelt gemacht wird.
 
