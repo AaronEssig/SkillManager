@@ -22,7 +22,7 @@ SkillManager is a desktop app for macOS and Windows (Linux works too). It finds 
 - **Skill details:** description, agents, folders, plugin, license, allowed tools, rendered and raw `SKILL.md`, and a file viewer. Files are only displayed, never run.
 - **Export** the list with verdicts, their reasons, all folders and the inspection coverage as JSON, CSV or Markdown.
 - **Actions:** show in folder, open `SKILL.md` in your editor, copy the path, move a skill to the trash (with confirmation).
-- English and German, light and dark theme.
+- English, German and French, light and dark theme.
 
 ![The reasons for the verdict on a risky skill](docs/screenshots/security.png)
 

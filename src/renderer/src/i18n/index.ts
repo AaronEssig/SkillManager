@@ -1,9 +1,10 @@
 import { useStore } from '../store'
 import { de } from './de'
 import { en, type MessageKey, type Messages } from './en'
+import { fr } from './fr'
 import type { Lang } from './lang'
 
-const dictionaries: Record<'en' | 'de', Messages> = { en, de }
+const dictionaries: Record<Lang, Messages> = { en, de, fr }
 
 export { resolveLang, type Lang } from './lang'
 

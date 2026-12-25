@@ -104,9 +104,9 @@ SkillManager's own checks are in [`src/shared/checks`](src/shared/checks): `code
 
 ### Changing or translating text
 
-All interface text lives in `src/renderer/src/i18n`. `en.ts` is the reference; `de.ts` must have the same keys, which TypeScript checks. A key ending in `_one` holds the singular form and is used when the count is 1 (for example `n.skills_one`).
+All interface text lives in `src/renderer/src/i18n`. `en.ts` is the reference; `de.ts` and `fr.ts` must have the same keys, which TypeScript checks. A key ending in `_one` holds the singular form and is used when the count is 1 (for example `n.skills_one`).
 
-When you change text, change it in both files. If you are not sure about the German wording, write it in English in `de.ts` and say so in the pull request.
+When you change text, change it in all three files. If you are not sure about the German or French wording, write it in English in `de.ts` or `fr.ts` and say so in the pull request.
 
 Adding a language currently touches several files: a new dictionary next to `en.ts`, the list in `i18n/index.ts`, the `Lang` type and `resolveLang` in `i18n/lang.ts`, `LanguageSetting` in `src/shared/types.ts`, the allowed values in `src/shared/settings.ts` and the language menu in `src/renderer/src/pages/Settings.tsx`. Open an issue with the translation template first, so the work is not done twice.
 

@@ -66,7 +66,7 @@ export function normalizeSettings(raw: unknown): Settings {
   const provider = str(s.provider, d.skillspector.provider, 64)
   return {
     version: 1,
-    language: oneOf<LanguageSetting>(r.language, ['system', 'en', 'de'], d.language),
+    language: oneOf<LanguageSetting>(r.language, ['system', 'en', 'de', 'fr'], d.language),
     theme: oneOf<ThemeSetting>(r.theme, ['system', 'light', 'dark'], d.theme),
     disabledLocations: strList(r.disabledLocations),
     enabledLocations: strList(r.enabledLocations),

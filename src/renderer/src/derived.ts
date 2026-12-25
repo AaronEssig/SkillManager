@@ -2,7 +2,10 @@ import { useMemo } from 'react'
 import { duplicateNames, filterSkills, sortSkills } from '@shared/filters'
 import { createSkillSearch } from '@shared/search'
 import type { JobState, Skill } from '@shared/types'
+import type { Lang } from './i18n'
 import { useStore } from './store'
+
+const LOCALES: Record<Lang, string> = { en: 'en-US', de: 'de-DE', fr: 'fr-FR' }
 
 const EMPTY: Skill[] = []
 
@@ -54,10 +57,10 @@ export function formatBytes(n: number): string {
   return `${(n / 1024 / 1024).toFixed(1)} MB`
 }
 
-export function formatDate(ms: number | string, lang: string): string {
+export function formatDate(ms: number | string, lang: Lang): string {
   const d = typeof ms === 'string' ? new Date(ms) : new Date(ms)
   if (Number.isNaN(d.getTime()) || d.getTime() === 0) return '–'
-  return d.toLocaleString(lang === 'de' ? 'de-DE' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' })
+  return d.toLocaleString(LOCALES[lang], { dateStyle: 'medium', timeStyle: 'short' })
 }
 
 export function shortPath(p: string, home: string | undefined): string {

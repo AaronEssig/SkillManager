@@ -289,6 +289,14 @@ test('says when an AI model cannot be used, and keeps working', async () => {
   await expect(section).toContainText('No model chosen')
 })
 
+test('switches the interface to French', async () => {
+  await win.getByRole('button', { name: /^Settings/ }).click()
+  await win.selectOption('#lang', 'fr')
+  await expect(win.getByRole('heading', { name: 'Réglages', exact: true })).toBeVisible()
+  await win.selectOption('#lang', 'en')
+  await expect(win.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible()
+})
+
 test('switches the interface to German', async () => {
   await win.getByRole('button', { name: /^Settings/ }).click()
   await expect(win.getByRole('radio', { name: /SkillManager and SkillSpector together/ })).toBeChecked()

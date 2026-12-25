@@ -387,7 +387,7 @@ export interface SkillspectorSettings {
 }
 
 export type ThemeSetting = 'system' | 'light' | 'dark'
-export type LanguageSetting = 'system' | 'en' | 'de'
+export type LanguageSetting = 'system' | 'en' | 'de' | 'fr'
 
 export interface Settings {
   version: 1
