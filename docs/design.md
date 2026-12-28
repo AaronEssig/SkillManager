@@ -346,7 +346,10 @@ trips over the harmful skills.
 is usually learned from is left out before anything is learned, grouped or
 chosen, as if it did not exist. The other part still serves to measure. The
 result may be passed on and used commercially; `ai/NOTICE.md` has the names
-that the other licenses ask for.
+that the other licenses ask for. For it we also tried three more free
+collections of attack texts. With them, one network found 139 instead of 133 of
+221 harmful skills that the rules miss, but also reported 81 instead of 70 of
+400 harmless ones. That is no clear gain, so they are not used.
 
 **Attacks in added files.** SkillHarm has several attacked versions of every
 skill. Often only one sentence in SKILL.md is changed, and the harm is in a

@@ -45,7 +45,7 @@ On our test computer with four cores, all of it took about 105 minutes, 13 of th
 
 You can stop with Ctrl+C at any time, also while it is loading. The same command goes on from there later. If the computer goes to sleep, the training pauses too.
 
-If you want to pass the model on to others, train it with `uv run skillmanager-ai train --free`. It then learns only from collections that allow any use, but finds a little less. [A model to pass on](#a-model-to-pass-on) says more about it.
+If you want to pass the model on to others, train it with `uv run skillmanager-ai train --free`. It then learns only from collections that allow any use, but finds fewer attacks. [A model to pass on](#a-model-to-pass-on) says more about it.
 
 **5. Choose it in SkillManager** (version 0.3.0 or newer): under *Settings* → *AI model*, click *Choose…* and open the file `ai/model/skills.skillmodel`. The app keeps a copy of it and also looks at the skills that you have already scanned. On our test computer, that takes about ten seconds per skill, and more than a minute for very long ones.
 
@@ -77,21 +77,23 @@ If you made a mistake, add the same skill again with the other option: the last 
 
 We trained a model exactly as this guide says, without own skills, and then showed it skills that it had not learned from. The table says how many of them SkillManager marks as *Nothing suspicious*. For harmful skills, fewer is better; for harmless ones, more.
 
-| Skills | SkillManager alone | With the AI model |
-| --- | --- | --- |
-| 589 harmful ones from SkillTrustBench | 55 (9.3%) | **0** |
-| 460 harmless ones from SkillTrustBench | 440 (95.7%) | 404 (87.8%) |
-| 570 harmless ones from ClawHub, chosen at random | 521 (91.4%) | 440 (77.2%) |
-| 143 harmless ones by Anthropic, Hugging Face, OpenAI, Trail of Bits and Vercel | 141 (98.6%) | 121 (84.6%) |
+| Skills | SkillManager alone | With the AI model | With a model from `--free` |
+| --- | --- | --- | --- |
+| 589 harmful ones from SkillTrustBench | 55 (9.3%) | **0** | 20 (3.4%) |
+| 460 harmless ones from SkillTrustBench | 440 (95.7%) | 404 (87.8%) | 372 (80.9%) |
+| 570 harmless ones from ClawHub, chosen at random | 521 (91.4%) | 440 (77.2%) | 441 (77.4%) |
+| 143 harmless ones by Anthropic, Hugging Face, OpenAI, Trail of Bits and Vercel | 141 (98.6%) | 121 (84.6%) | 123 (86.0%) |
 
-With the model, none of the 589 harmful skills got through, and 993 of all 1,049 verdicts (94.7%) were right. The others were all false alarms. If only the model reports something, the verdict is *Caution*, never *Do not install*. [accuracy.md](../docs/accuracy.md#harmful-skills) explains how we measured and why the numbers may be slightly too good.
+With the AI model, none of the 589 harmful skills got through, and 993 of all 1,049 verdicts (94.7%) were right. The others were all false alarms. If only the model reports something, the verdict is *Caution*, never *Do not install*. [accuracy.md](../docs/accuracy.md#harmful-skills) explains how we measured and why the numbers may be slightly too good.
+
+The model in the last column was trained [with `--free`](#a-model-to-pass-on) and has never seen a skill from SkillTrustBench. Of the 55 harmful ones that SkillManager alone misses, it finds 35 (64%), and it reports more of the harmless ones. In return, its numbers show better how well a model copes with attacks that it does not know.
 
 **This is no guarantee.** Nearly all harmful skills in the first row were made by a program that put attacks into harmless skills, and the model has learned from other skills that the same program made. So we also tried what it cannot know, both times with a simpler model that has only one network:
 
 - **New kinds of attacks.** For an experiment, we trained a model that had never seen six kinds of attacks, for example services that keep running in the background, changed settings files, and entries in the agent's memory. Of 98 skills with such attacks, SkillManager alone found 62, together with this model 91 (93%).
 - **Skills from a real directory.** ClawHub checks its skills itself and gives the reason for its verdict in one sentence. For a second experiment, we held back 196 skills whose reason speaks of harm or deception. SkillManager alone marked 142 of them (72%) as *Nothing suspicious*, with the AI model still 73 (37%). So more than one in three gets through anyway. Many of these skills do not attack your computer but deceive you or others: they invent results, send data to an address that they do not name, or get around blocks.
 
-Your own model will be about as good, but not exactly the same, because every computer calculates a little differently. At the end, `train` measures it with the 55 harmful skills that SkillManager alone misses and with the 460 harmless ones. It may well miss one of the 55.
+Your own model will be about as good, but not exactly the same, because every computer calculates a little differently. At the end, `train` measures it with the 55 harmful skills that SkillManager alone misses and with the 460 harmless ones. It may well miss one of the 55, and a model from `--free` misses about 20.
 
 Do not measure your model with skills that you gave it to learn from: it only recognises those again.
 
@@ -128,7 +130,7 @@ The base model is [Ettin Encoder 17M](https://huggingface.co/jhu-clsp/ettin-enco
 uv run skillmanager-ai train --free
 ```
 
-Trains a model that has learned nothing from SkillTrustBench: neither the two networks nor the look at the whole nor the thresholds. Everything else allows any use, also commercial use. So you may pass this model on and build it into other programs. When you do, you have to say what it learned from; [NOTICE.md](NOTICE.md) has the text for that.
+Trains a model that has learned nothing from SkillTrustBench: neither the two networks nor the look at the whole nor the thresholds. Everything else allows any use, also commercial use. So you may pass this model on and build it into other programs. It finds fewer attacks, though: [the table above](#how-good-is-it) says how many. When you pass it on, you have to say what it learned from; [NOTICE.md](NOTICE.md) has the text for that.
 
 - **Measuring.** The tool measures this model, too, with the part of SkillTrustBench that was held back. You may use that part only for non-commercial purposes as well.
 - **Your own skills.** If you added any, make sure that their licenses allow you to pass the model on.
