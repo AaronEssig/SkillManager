@@ -112,13 +112,15 @@ def train(options: argparse.Namespace, say: Speaker, screen: Screen) -> int:
             screen.line(say("step_data", load=load / 1e9))
         pipeline.prepare(options.folder, screen)
         screen.line(say("step_train"))
-        path = pipeline.train(options.folder, options.model, Settings(), screen)
+        path = pipeline.train(options.folder, options.model, Settings(), screen, options.free)
     about = Model.read(path).about
     for text in ("", result(say, about), "", say("saved", path=path), say("use_it")):
         screen.line(text)
-    for source in about["sources"]:
-        if "NC" in source["license"]:
-            screen.line(say("not_commercial", **source))
+    limited = [source for source in about["sources"] if "NC" in source["license"]]
+    for source in limited:
+        screen.line(say("not_commercial", **source))
+    if not limited:
+        screen.line(say("free"))
     return 0
 
 
@@ -185,6 +187,7 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--model", type=place, help=say("option_model"))
     commands = parser.add_subparsers(required=True, metavar="")
     one = commands.add_parser("train", help=say("about_train"))
+    one.add_argument("--free", action="store_true", help=say("option_free"))
     one.set_defaults(run=train)
     one = commands.add_parser("check", help=say("about_check"))
     one.add_argument("path", type=place, nargs="+", help=say("option_path"))

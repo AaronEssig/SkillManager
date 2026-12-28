@@ -100,8 +100,10 @@ def load_base(folder: Path, listener: Listener) -> Cutter:
     return Cutter(Tokenizer.from_file(str(base / "tokenizer.json")), LAYOUT)
 
 
-def prepare(folder: Path, listener: Listener = Listener()) -> Data:
-    """Loads the base model and the collections. What is already there is not loaded again."""
+def prepare(folder: Path, listener: Listener = Listener(), free: bool = False) -> Data:
+    """Loads the base model and the collections. What is already there is not loaded again.
+
+    With `free`, only those that allow any use are learned from. The benchmark does not, so it only serves to measure."""
     cutter = load_base(folder, listener)
     folders = []
     for source in COLLECTIONS:
@@ -112,7 +114,7 @@ def prepare(folder: Path, listener: Listener = Listener()) -> Data:
                     writer.add(item)
         folders.append(target)
     folders += sorted(own for own in (folder / "own").glob("*") if ready(own, version()))
-    return Data(Store.open(folders), cutter, folder / "base")
+    return Data(Store.open(folders, (sources.LESSONS,) if free else ()), cutter, folder / "base")
 
 
 def add(folder: Path, skills: Iterable[list[File]], harmful: bool, listener: Listener = Listener()) -> int:
@@ -179,8 +181,8 @@ def hints(store: Store, words: Words) -> np.ndarray:
     return out
 
 
-def train(folder: Path, target: Path, settings: Settings = Settings(), listener: Listener = Listener()) -> Path:
-    data = prepare(folder, listener)
+def train(folder: Path, target: Path, settings: Settings = Settings(), listener: Listener = Listener(), free: bool = False) -> Path:
+    data = prepare(folder, listener, free)
     store = data.store
     torch.manual_seed(settings.seed)
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -204,11 +206,12 @@ def train(folder: Path, target: Path, settings: Settings = Settings(), listener:
     limit, words_limit = threshold(ask("validation", calm), FALSE_ALARMS), threshold(ask_words(calm), WORDS_FALSE_ALARMS)
     skills = np.concatenate([sample(store, BENCHMARK, harmful) for harmful in (False, True)])
     found, harmful = (ask("benchmark", skills) >= limit) | (ask_words(skills) >= words_limit), store.harmful[skills]
+    learned = {sources.BENCHMARK.key if name == sources.LESSONS else name for name in store.learned()}
     about = {
         "base": {"name": BASE, "license": BASE_LICENSE},
         "settings": asdict(settings),
         "results": {name: Count(int(kind.sum()), int(found[kind].sum())) for name, kind in (("harmless", ~harmful), ("missed", harmful))},
-        "sources": [{"name": s.dataset, "license": s.license} for s in COLLECTIONS if s.key in store.sources],
+        "sources": [{"name": s.dataset, "license": s.license} for s in COLLECTIONS if s.key in learned],
         "memory": trainer.memory.peak,
     }
     model.save(target, network, words, data.cutter.tokenizer, LAYOUT, STRONGEST, limit, words_limit, about)

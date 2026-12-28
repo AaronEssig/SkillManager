@@ -45,6 +45,8 @@ On our test computer with four cores, all of it took about 105 minutes, 13 of th
 
 You can stop with Ctrl+C at any time, also while it is loading. The same command goes on from there later. If the computer goes to sleep, the training pauses too.
 
+If you want to pass the model on to others, train it with `uv run skillmanager-ai train --free`. It then learns only from collections that allow any use, but finds a little less. [A model to pass on](#a-model-to-pass-on) says more about it.
+
 **5. Choose it in SkillManager** (version 0.3.0 or newer): under *Settings* → *AI model*, click *Choose…* and open the file `ai/model/skills.skillmodel`. The app keeps a copy of it and also looks at the skills that you have already scanned. On our test computer, that takes about ten seconds per skill, and more than a minute for very long ones.
 
 ## Checking skills without the app
@@ -119,6 +121,17 @@ The tool loads these collections from Hugging Face and GitHub, always exactly th
 The base model is [Ettin Encoder 17M](https://huggingface.co/jhu-clsp/ettin-encoder-17m) by Johns Hopkins University, also under the MIT license.
 
 **Only for non-commercial purposes.** SkillTrustBench may not be used for commercial purposes. Your model has learned from it, so do not use the model commercially either. If you pass it on, do so under the same license and say what it learned from; the names and licenses are in the model file, too. The other collections and the base model allow any use.
+
+### A model to pass on
+
+```bash
+uv run skillmanager-ai train --free
+```
+
+Trains a model that has learned nothing from SkillTrustBench: neither the two networks nor the look at the whole nor the thresholds. Everything else allows any use, also commercial use. So you may pass this model on and build it into other programs. When you do, you have to say what it learned from; [NOTICE.md](NOTICE.md) has the text for that.
+
+- **Measuring.** The tool measures this model, too, with the part of SkillTrustBench that was held back. You may use that part only for non-commercial purposes as well.
+- **Your own skills.** If you added any, make sure that their licenses allow you to pass the model on.
 
 This repository has two lists with numbers of skills, but no texts from them:
 

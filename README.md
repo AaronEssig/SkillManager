@@ -130,7 +130,7 @@ No automatic check finds everything, and none is always right.
 - SkillManager is open source under the [MIT license](LICENSE).
 - [NVIDIA SkillSpector](https://github.com/NVIDIA/SkillSpector) is open source under the Apache-2.0 license. SkillManager does not contain or redistribute it; it runs the copy you install yourself.
 - SkillManager is an independent project. It is not affiliated with, endorsed by or sponsored by NVIDIA. NVIDIA and SkillSpector are trademarks of NVIDIA Corporation and are used here only to name the tool SkillManager works with. The same applies to the names of the agents listed above.
-- No AI model is included. The training tool loads a base model and collections of skills; [its guide](ai/README.md#data-and-licenses) names all of them. One of the collections may only be used for non-commercial purposes, so the same applies to every model that you train with it.
+- No AI model is included. The training tool loads a base model and collections of skills; [its guide](ai/README.md#data-and-licenses) names all of them. One of the collections may only be used for non-commercial purposes, so the same applies to every model that you train with it. With the option `--free`, a model learns nothing from that collection, and [you may pass it on freely](ai/README.md#a-model-to-pass-on).
 - The app contains open-source libraries. Their licenses are in the program folder under `resources/licenses` (macOS: `SkillManager.app/Contents/Resources/licenses`).
 - All verdicts are automated estimates. "Nothing suspicious" means that no sign of harm was found; it is not a guarantee. Only install skills from sources you trust.
 

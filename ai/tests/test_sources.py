@@ -6,11 +6,13 @@ import tarfile
 import time
 import zipfile
 from collections.abc import Callable
+from pathlib import Path
 from urllib.error import HTTPError
 
 import pytest
 
 from skillmanager_ai import download, sources
+from skillmanager_ai.pipeline import BASE
 from skillmanager_ai.sources import Example, Payload, Place, changed_lines
 
 PLANTS = "---\nname: plants\ndescription: Waters the plants.\n---\n# Plants\nLook at the plants every morning.\nWater them if the soil is dry.\nWrite down what you did.\n"
@@ -252,6 +254,14 @@ def test_every_source_names_its_license_and_a_fixed_version():
         assert source.license in ("MIT", "CC BY 4.0")
         assert len(source.revision) == 40
     assert sources.BENCHMARK not in sources.TRAINING
+
+
+def test_the_notice_for_a_free_model_names_everything_that_it_learned_from():
+    notice = (Path(__file__).parents[1] / "NOTICE.md").read_text(encoding="utf-8")
+    creative_commons, mit = notice.split("**[Creative Commons Attribution 4.0 International]")[1].split("**MIT License**")
+    for source in sources.TRAINING:
+        assert f"/{source.dataset})" in {"MIT": mit, "CC BY 4.0": creative_commons}[source.license]
+    assert f"/{BASE})" in mit and sources.BENCHMARK.dataset not in notice
 
 
 @pytest.fixture

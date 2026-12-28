@@ -102,6 +102,24 @@ def test_one_call_does_everything(world, tmp_path):
     assert model.about["results"] == {name: [len(n), ((n >= model.threshold) | (w >= model.words_threshold)).sum()] for name, (n, w) in results.items()}
 
 
+def test_a_free_model_learns_nothing_from_the_benchmark_but_is_measured_with_it(world, tmp_path, monkeypatch):
+    seen = []
+
+    class Watched(pipeline.Trainer):
+        def __init__(self, store, *arguments):
+            super().__init__(store, *arguments)
+            seen.append(store)
+
+    monkeypatch.setattr(pipeline, "Trainer", Watched)
+    free, usual = (
+        Model.read(pipeline.train(tmp_path / "work", tmp_path / f"{free}.skillmodel", dataclasses.replace(SETTINGS, rounds=1), free=free)) for free in (True, False)
+    )
+    assert sources.LESSONS not in seen[0].sources and sources.LESSONS in seen[1].sources
+    names, all_names = ({s["name"] for s in model.about["sources"]} for model in (free, usual))
+    assert all_names - names == {sources.BENCHMARK.dataset} and sources.HARM.dataset in names
+    assert [free.about["results"][kind][0] for kind in ("harmless", "missed")] == [40, 20]
+
+
 def test_every_network_has_a_say_in_the_model(world, tmp_path):
     # The state has both networks, so the second training only has to put the first one into a file.
     both, one = (Model.read(pipeline.train(tmp_path, tmp_path / f"{n}.skillmodel", dataclasses.replace(SETTINGS, networks=n))) for n in (2, 1))

@@ -45,6 +45,8 @@ Auf unserem Testcomputer mit vier Kernen dauerte alles zusammen etwa 105 Minuten
 
 Du kannst jederzeit mit Strg+C aufhören, auch während des Ladens. Derselbe Befehl macht später dort weiter. Geht der Computer in den Ruhezustand, pausiert auch das Training.
 
+Willst du das Modell an andere weitergeben, dann trainiere es mit `uv run skillmanager-ai train --free`. Es lernt so nur aus Sammlungen, die jede Nutzung erlauben, findet dafür aber etwas weniger. Näheres steht unter [Ein Modell zum Weitergeben](#ein-modell-zum-weitergeben).
+
 **5. In SkillManager auswählen** (ab Version 0.3.0): Unter *Einstellungen* → *KI-Modell* auf *Auswählen…* klicken und die Datei `ai/model/skills.skillmodel` öffnen. Die App behält eine Kopie davon und schaut sich damit auch die Skills an, die du schon geprüft hast. Auf unserem Testcomputer dauert das etwa zehn Sekunden pro Skill, bei sehr langen mehr als eine Minute.
 
 ## Skills ohne die App prüfen
@@ -119,6 +121,17 @@ Das Werkzeug lädt diese Sammlungen von Hugging Face und GitHub, immer genau die
 Das Grundmodell ist [Ettin-Encoder 17M](https://huggingface.co/jhu-clsp/ettin-encoder-17m) der Johns Hopkins University, ebenfalls unter der MIT-Lizenz.
 
 **Nur für nicht kommerzielle Zwecke.** SkillTrustBench darf nicht für kommerzielle Zwecke benutzt werden. Dein Modell hat daraus gelernt, also benutze auch das Modell nicht kommerziell. Wenn du es weitergibst, dann unter derselben Lizenz, und nenne dabei, woraus es gelernt hat; die Namen und Lizenzen stehen auch in der Modelldatei. Die anderen Sammlungen und das Grundmodell erlauben jede Nutzung.
+
+### Ein Modell zum Weitergeben
+
+```bash
+uv run skillmanager-ai train --free
+```
+
+Trainiert ein Modell, das nichts aus SkillTrustBench gelernt hat: weder die beiden Netze noch der Blick aufs Ganze noch die Schwellen. Alles andere erlaubt jede Nutzung, auch eine kommerzielle. Dieses Modell darfst du also weitergeben und in andere Programme einbauen. Dabei musst du nennen, woraus es gelernt hat; den fertigen Text dafür findest du in [NOTICE.md](NOTICE.md).
+
+- **Messen.** Auch dieses Modell misst das Werkzeug mit dem zurückgehaltenen Teil von SkillTrustBench. Den darfst du ebenfalls nur nicht kommerziell benutzen.
+- **Eigene Skills.** Hast du welche dazugegeben, achte darauf, dass auch ihre Lizenz das Weitergeben erlaubt.
 
 Im Repository liegen zwei Listen mit Nummern von Skills, aber keine Texte daraus:
 

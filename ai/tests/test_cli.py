@@ -32,7 +32,7 @@ def test_train_then_check(world, run, tmp_path):  # noqa: F811
     code, out = run("train")
     assert code == 0 and "3,3 GB aus dem Internet" in out
     assert "Das Modell ist fertig" in out
-    assert "Wörter lernen" in out and "nicht kommerziell" in out and "SkillTrustBench" in out
+    assert "Wörter lernen" in out and "nicht kommerziell" in out and "SkillTrustBench" in out and "frei weitergeben" not in out
     assert "Von 20 schädlichen Skills, die SkillManager bisher übersieht, findet dein Modell" in out and "Von 40 harmlosen meldet es" in out
     write(tmp_path / "skills" / "good", harmless(tmp_path / "work", Model.read(tmp_path / "work" / "model" / "skills.skillmodel")))
     write(tmp_path / "skills" / "bad", skill(7002, True))
@@ -43,6 +43,12 @@ def test_train_then_check(world, run, tmp_path):  # noqa: F811
     assert code == 1 and "1 von 2 Skills" in out
     # Everything is there now.
     assert "aus dem Internet" not in run("train")[1]
+
+
+def test_a_free_model_may_be_passed_on(world, run):  # noqa: F811
+    code, out = run("train", "--free")
+    assert code == 0 and "nicht kommerziell" not in out and "SkillTrustBench" not in out
+    assert "frei weitergeben" in out and "NOTICE.md" in out
 
 
 @pytest.fixture

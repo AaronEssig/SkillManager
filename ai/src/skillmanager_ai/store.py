@@ -12,7 +12,7 @@ import json
 import os
 import shutil
 from array import array
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from pathlib import Path
 
 import numpy as np
@@ -192,6 +192,19 @@ def _open(file: Path, type: np.dtype) -> np.ndarray:
     return np.memmap(file, type, "r") if file.stat().st_size > 1_000_000 else np.fromfile(file, type)
 
 
+def _leave_out(table: dict[str, np.ndarray], sources: Sequence[int]) -> None:
+    """Takes out all skills and attacks that come from these sources."""
+    kept = {name: ~np.isin(table[name], sources) for name in ("source", "payload_source")}
+    skills, payloads = kept.values()
+    pieces = skills[table["skill"]]
+    table["skill"] = (np.cumsum(skills) - 1)[table["skill"]]
+    table["signature"] = table["signature"].reshape(-1, 16)
+    for names, rows in ((PIECES, pieces), (SKILLS, skills), (PAYLOADS, payloads)):
+        for name in names:
+            table[name] = table[name][rows]
+    table["signature"] = table["signature"].reshape(-1)
+
+
 class Store:
     """The collections together. The columns of pieces and skills are arrays of the same length."""
 
@@ -210,18 +223,20 @@ class Store:
     part: np.ndarray
     """TRAIN, VALIDATION, BENCHMARK or UNUSED."""
 
-    def __init__(self, folders: Sequence[Path]):
+    def __init__(self, folders: Sequence[Path], without: Collection[str] = ()):
+        """The sources named in `without` are left out, as if they had never been there."""
         infos = [json.loads((f / "info.json").read_text(encoding="utf-8")) for f in folders]
-        self.sources = list(dict.fromkeys(s for info in infos for s in info["sources"]))
+        self.sources = list(dict.fromkeys(s for info in infos for s in info["sources"] if s not in without))
         self.separator: int = infos[0]["separator"]
         self._tokens = [_open(f / "tokens.bin", np.dtype(i["type"])) for f, i in zip(folders, infos)]
         tables = [dict(np.load(f / "tables.npz")) for f in folders]
         self._marks = [t["mark"] for t in tables]
         skills = 0
         for info, t in zip(infos, tables):
+            _leave_out(t, [i for i, s in enumerate(info["sources"]) if s in without])
             t["skill"] = t["skill"] + skills
             skills += len(t["harmful"])
-            names = np.array([self.sources.index(s) for s in info["sources"]], np.int8)
+            names = np.array([self.sources.index(s) if s in self.sources else -1 for s in info["sources"]], np.int8)
             t["source"], t["payload_source"] = names[t["source"]], names[t["payload_source"]]
         self._at = np.repeat(np.arange(len(tables)), [len(t["skill"]) for t in tables])
         self._payload_at = np.repeat(np.arange(len(tables)), [len(t["payload_begin"]) for t in tables])
@@ -236,8 +251,12 @@ class Store:
         """Changes with everything that can be learned from."""
 
     @classmethod
-    def open(cls, folders: Sequence[Path]) -> Store:
-        return cls(folders)
+    def open(cls, folders: Sequence[Path], without: Collection[str] = ()) -> Store:
+        return cls(folders, without)
+
+    def learned(self) -> set[str]:
+        """The sources that something is learned from."""
+        return {self.sources[i] for i in {*self.source[self.part == TRAIN].tolist(), *self.payload_source.tolist()}}
 
     def __len__(self) -> int:
         return len(self.skill)

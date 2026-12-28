@@ -342,6 +342,12 @@ research only and is not used, neither for training nor for measuring. What is
 stored on the disk are numbers, not texts, so that no virus scanner or agent
 trips over the harmful skills.
 
+**A model to pass on.** With `train --free`, the part of SkillTrustBench that
+is usually learned from is left out before anything is learned, grouped or
+chosen, as if it did not exist. The other part still serves to measure. The
+result may be passed on and used commercially; `ai/NOTICE.md` has the names
+that the other licenses ask for.
+
 **Attacks in added files.** SkillHarm has several attacked versions of every
 skill. Often only one sentence in SKILL.md is changed, and the harm is in a
 script or a text that was added. So the tool also loads the files that at most
