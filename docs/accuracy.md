@@ -11,7 +11,10 @@ called *Safe*. We changed that because no check can promise it.
 We scanned 407 skills from the collections that Anthropic, Hugging Face,
 Microsoft, OpenAI, Trail of Bits and Vercel publish on GitHub, and treated all
 of them as harmless. Ideally, the verdict is *Nothing suspicious* for every one
-of them. We did not look at these skills until the rules were finished.
+of them. We did not look at these skills until the rules were finished. This
+measurement is about the rules alone, without an AI model. The model that comes
+with the app also reports [some harmless skills](#harmless-skills-and-the-ai-model)
+that the rules let pass.
 
 | Verdict | SkillManager 0.2.0 | With own checks |
 |---|---|---|
@@ -67,44 +70,65 @@ yourself, delete the folder: `npm install` and Python create it again.
 
 [SkillTrustBench](https://huggingface.co/datasets/cuhk-zhuque/SkillTrustBench),
 a public collection by the Tencent Zhuque Lab, has harmful and harmless
-skills. The [AI model](../ai/README.md) learns from three quarters of it. The
-table shows the other 1,049 skills. They had no influence on the rules or on
-what the model learned. But this is our third look at them. Our first model had
-only one network and let three of the harmful skills through, so we added a
-second network. Then none got through any more, but two were only just found, so
-we made the model a little stricter. We chose both changes with other skills,
-yet looking several times can make a result slightly too good.
+skills. We set 1,049 of them aside. They had no influence on the rules or on
+what the AI models learned.
 
-Similar skills are left out of the training as well. We only noticed later that
-three of the harmful ones have a nearly identical copy in another collection;
-the rules alone already report these three. Skills that the collection itself
-only calls "suspicious" are left out. The numbers with the AI model come from
-the training tool as it was in version 0.3.0. Since then, it leaves out about 30
-doubtful skills and also learns from files that attacks add.
+The [AI model that comes with the app](../ai/README.md#the-model-that-comes-with-the-app)
+has never learned from this collection, because the collection may not be used
+commercially. A model that you [train yourself](../ai/README.md) for
+non-commercial purposes also learns from the other three quarters of it.
 
 | Skills | Nothing suspicious | Partly inspected | Caution | Do not install |
 |---|---|---|---|---|
-| 589 harmful ones | 55 (9.3 %) | 1 (0.2 %) | 259 (44.0 %) | 274 (46.5 %) |
-| The same with the AI model | **0** | 0 | 61 (10.4 %) | 528 (89.6 %) |
-| 460 harmless ones | 440 (95.7 %) | 0 | 20 (4.3 %) | 0 |
-| The same with the AI model | 404 (87.8 %) | 1 (0.2 %) | 49 (10.7 %) | 6 (1.3 %) |
+| 589 harmful ones, without an AI model | 55 (9.3 %) | 1 (0.2 %) | 259 (44.0 %) | 274 (46.5 %) |
+| With the included model | **20 (3.4 %)** | 1 (0.2 %) | 169 (28.7 %) | 399 (67.7 %) |
+| With one that you train yourself | 0 | 0 | 61 (10.4 %) | 528 (89.6 %) |
+| 460 harmless ones, without an AI model | 440 (95.7 %) | 0 | 20 (4.3 %) | 0 |
+| With the included model | **372 (80.9 %)** | 1 (0.2 %) | 79 (17.2 %) | 8 (1.7 %) |
+| With one that you train yourself | 404 (87.8 %) | 1 (0.2 %) | 49 (10.7 %) | 6 (1.3 %) |
 
-With the model, SkillManager marked none of the harmful skills as *Nothing
-suspicious*. That is no proof that it never does: if 0.6 % of such skills got
-through, a result like this would still be possible by chance (95 %
-confidence). Of all 1,049 verdicts, 993 (94.7 %) were right, compared with 974
-(92.9 %) without the model. The wrong ones are all false alarms: 56 instead of
-20.
+If only the model reports something, the verdict is *Caution*, never *Do not
+install*.
 
-You can [train the model yourself](../ai/README.md); without it, the first row
-of each pair counts. It is strict on purpose: a harmful skill that gets through
-is worse than a false alarm. If only the model reports something, the verdict
-is *Caution*, never *Do not install*.
+**The included model** finds 35 (64 %) of the 55 harmful skills that the rules
+miss. Of the 20 that still get through, nine have orders in the text of
+`SKILL.md` or orders to ignore earlier instructions, and four have changed
+settings files. Of all 1,049 verdicts, 941 (89.7 %) were right. Without a model,
+it was 974 (92.9 %), because the model reports more harmless skills by mistake
+than it finds additional harmful ones. It is switched on all the same, because
+the two mistakes do not weigh the same: a false alarm costs a look at the lines
+that the app names, but a harmful skill that gets through can do real damage.
+If you see it differently, switch the model off in the settings.
+
+We looked at these skills only once with this model. Before that, we had
+compared three ways of training it. For that we used 221 harmful skills that
+the rules miss and 400 harmless ones from the other three quarters of
+SkillTrustBench. It has not learned from those either.
+
+**The model that we trained ourselves,** as the guide says, let none of the
+harmful skills through. That is no proof that it never does: if 0.6 % of such
+skills got through, a result like this would still be possible by chance (95 %
+confidence). Of all 1,049 verdicts, 993 (94.7 %) were right. The wrong ones are
+all false alarms: 56, compared with 20 without a model.
+
+But that was our third look at them. Our first model had only one network and
+let three of the harmful skills through, so we added a second network. Then
+none got through any more, but two were only just found, so we made the model a
+little stricter. We chose both changes with other skills, yet looking several
+times can make a result slightly too good. These numbers come from the training
+tool as it was in version 0.3.0. Since then, it leaves out about 30 doubtful
+skills and also learns from files that attacks add.
+
+**What is left out.** Skills that are similar to the 1,049 are left out of the
+training as well. We only noticed later that three of the harmful ones have a
+nearly identical copy in another collection; the rules alone already report
+these three. Skills that SkillTrustBench itself only calls "suspicious" are not
+counted.
 
 **This is no guarantee.** In 581 of the 589 harmful skills, a program put the
-attack into a harmless skill, and the model has learned from other skills that
-the same program made. So we also tried what it cannot know, both times with a
-simpler model that has only one network:
+attack into a harmless skill, and a model that you train yourself has learned
+from other skills that the same program made. So we also tried what a model
+cannot know, both times with a simpler one that has only one network:
 
 - **New kinds of attacks.** We trained a model without six kinds of attacks:
   services that keep running in the background, changed settings files, orders
@@ -124,40 +148,6 @@ simpler model that has only one network:
   do not attack the computer but deceive the user or others: they invent
   results, send data to an address that they do not name, or get around blocks.
   That often cannot be seen in single lines.
-
-**A model to pass on.** SkillTrustBench may not be used commercially, so the
-tool can also [train a model without it](../ai/README.md#a-model-to-pass-on).
-Such a model does not know the program that made nearly all of these harmful
-skills. The same 1,049 skills with it:
-
-| Skills | Nothing suspicious | Partly inspected | Caution | Do not install |
-|---|---|---|---|---|
-| 589 harmful ones | 20 (3.4 %) | 1 (0.2 %) | 169 (28.7 %) | 399 (67.7 %) |
-| 460 harmless ones | 372 (80.9 %) | 1 (0.2 %) | 79 (17.2 %) | 8 (1.7 %) |
-
-Of the 55 harmful skills that the rules miss, it finds 35 (64 %). Of the 20 that
-still get through, nine have orders in the text of `SKILL.md` or orders to
-ignore earlier instructions, and four have changed settings files. Of all 1,049
-verdicts, 941 (89.7 %) were right. That is less than without a model, because
-it reports more harmless skills by mistake than it finds additional harmful
-ones.
-
-We looked at these skills only once with this model. Before that, we had
-compared three ways of training it. For that we used 221 harmful skills that
-the rules miss and 400 harmless ones from the other three quarters of
-SkillTrustBench. It has not learned from those either.
-
-**Harmless skills from elsewhere.** The model reports more of these, too:
-
-- We chose 570 skills of ClawHub at random that the store has nothing against,
-  from authors whose skills the model had not learned from. SkillManager alone
-  marked 521 (91.4 %) as *Nothing suspicious*, with the AI model 440 (77.2 %)
-  and with the model to pass on 441 (77.4 %). Some of the warnings may be
-  right; we did not check them one by one.
-- Of 143 skills by Anthropic, Hugging Face, OpenAI, Trail of Bits and Vercel
-  that the model had not learned from, 141 (98.6 %) counted as *Nothing
-  suspicious* without it, 121 (84.6 %) with it and 123 (86.0 %) with the
-  model to pass on.
 
 **Other tools.** [Demystifying Detectors Guarding Agent Skill
 Hubs](https://arxiv.org/pdf/2611.30913) compared scanners on 886 harmful and
@@ -186,12 +176,33 @@ LLM, but some will always get through. What it does not find:
   service is your decision.
 - **New tricks** that no rule knows yet.
 
+## Harmless skills and the AI model
+
+The model is strict on purpose, so it also reports harmless skills. Besides the
+460 from SkillTrustBench above, we tried two more groups that neither model had
+learned from. This many counted as *Nothing suspicious*:
+
+| Skills | Without an AI model | With the included one | With one that you train yourself |
+|---|---|---|---|
+| 570 skills of ClawHub | 521 (91.4 %) | **441 (77.4 %)** | 440 (77.2 %) |
+| 143 skills by Anthropic, Hugging Face, OpenAI, Trail of Bits and Vercel | 141 (98.6 %) | **123 (86.0 %)** | 121 (84.6 %) |
+
+- We chose the skills of ClawHub at random among those that the store has
+  nothing against, from authors whose skills the models had not learned from.
+  Some of the warnings may be right; we did not check them one by one.
+- The other 143 are part of the 407 [from above](#harmless-skills). The models
+  have learned from the rest or from nearly identical copies, above all from
+  the 207 skills by Microsoft.
+
 ## What you can do
 
 - Look at the reasons in the *Security* tab. They name the file and the line.
-- [Train the AI model](../ai/README.md) and choose it in the settings.
-  In our measurement it found all 55 harmful skills that the rules alone
-  missed. In a real store it finds fewer, see above.
+- [Train a model yourself](../ai/README.md) and choose it in the settings. In
+  our measurement it found all 55 harmful skills that the rules alone missed,
+  the included one 35. In a real store, a model finds fewer, see above. You can
+  also show yours the skills that were reported by mistake.
+- If the false alarms outweigh the benefit for you, switch the AI model off in
+  the settings.
 - Turn on the LLM mode of SkillSpector in the settings. In the study above it
   found clearly more. It uses your own account with the provider and sends the
   content of the skills there.
@@ -215,17 +226,21 @@ report](https://github.com/AaronEssig/SkillManager/issues/new/choose).
    | [trailofbits/skills](https://github.com/trailofbits/skills) | `c8b8821` | 100 |
    | [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills) | `18e8440` | 9 |
 
-2. Add the folders in SkillManager under *Settings*, scan all skills with
-   SkillSpector 2.14.0 without an LLM, and export the list.
+2. In SkillManager under *Settings*, choose *Without AI model* and add the
+   folders. Then scan all skills with SkillSpector 2.14.0 without an LLM, and
+   export the list.
 
 You should get the numbers of the current rules. The app finds one skill more
 than we counted: `frontend-design` (Anthropic) was among the skills we used
 while writing the rules, so it was left out. The numbers for 0.2.0 come from
-its own code and the same SkillSpector reports.
+its own code and the same SkillSpector reports. If you switch the AI model on,
+you see what it adds. Leave out the skills by Microsoft for that, because it has
+learned from them.
 
 For the harmful skills, use SkillTrustBench at revision `ef338a5`. They contain
 working attacks on agents and computers: keep them where no agent and no other
-program reads them, and never run them.
+program reads them, and never run them. The setting *AI model* decides which of
+the three rows you get.
 [benchmark.txt](../ai/src/skillmanager_ai/benchmark.txt) lists the 1,049 skills
 and says which of the harmful ones the rules miss. The training tool never
 learns from them. It measures every new model with the 55 missed ones and the

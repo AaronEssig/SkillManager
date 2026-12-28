@@ -39,7 +39,6 @@ Non-goals (v1)
 - Installing skills from marketplaces.
 - Editing skills inside the app (we open them in the user's editor instead).
 - Bundling SkillSpector or Python inside the app.
-- Shipping a trained AI model. The repository has the tool to train one (5.4).
 
 Anti-goals — the app has failed if it…
 
@@ -61,6 +60,11 @@ Anti-goals — the app has failed if it…
   only descriptively ("integrates with NVIDIA SkillSpector"), no logos, plus a
   "not affiliated with or endorsed by NVIDIA" notice in README and About.
 - SkillManager itself is MIT-licensed.
+- The AI model in the app (5.4) has only learned from collections under MIT and
+  CC BY 4.0, which allow any use. `ai/NOTICE.md` has the names that these
+  licenses ask for, and the app has the text in its `licenses` folder. A test
+  fails if the model names a source with another license or one that the text
+  leaves out.
 - Data egress is disclosed in the UI: static scans send dependency names and
   versions to OSV.dev (can be avoided with an offline OSV snapshot), and LLM
   scans send file contents to the provider the user configures.
@@ -81,7 +85,7 @@ Anti-goals — the app has failed if it…
 │              plugin manifest, spec validation, hashing   │
 │ skillspector/ locate CLI → runner (spawn, JSON) → queue  │
 │ checks       own checks in a separate thread             │
-│ ai/          the user's AI model in a separate thread    │
+│ ai/          the AI model in a separate thread           │
 │ store/       settings.json, scan-results.json (userData) │
 │ secrets      API keys encrypted with safeStorage         │
 │ ipc          narrow, typed request/response + events     │
@@ -297,8 +301,8 @@ were not looked at before.
 better at first, but it had mostly learned the writing style of the generated
 attacks and missed most real ones. It also cannot name a reason. Rules
 can be read, tested and corrected one by one. What they cannot judge is a text
-without anything that is typical for an attack; the AI model (5.4) is an
-optional addition for that.
+without anything that is typical for an attack; that is what the AI model (5.4)
+is for.
 
 **Running them.** Skills are untrusted input, and a file can be made to keep
 a pattern busy forever. The checks therefore run in a separate thread with a
@@ -318,19 +322,30 @@ percentage and the open gaps.
 
 Rules know what attacks look like, not what a text means. A skill that asks
 the agent in ordinary words to serve another goal, to weaken a setting or to
-come back later often passes them. An AI model that the user can add reads the
-texts and gives the verdict one more sign.
+come back later often passes them. An AI model reads the texts and gives the
+verdict one more sign. One comes with the app. Users can switch it off or train
+a stronger one.
 
-**Why the user trains it.** The repository has the tool (`ai/`, in Python),
-not a model. That way nobody has to trust a file of unknown origin: every
-step, every source and every number can be repeated. Users can also add skills
-of their own. The tool has to run on an ordinary computer, with less than 5 GB
-of memory and without a graphics card. That rules out large language models.
-The base is [Ettin-17M](https://huggingface.co/jhu-clsp/ettin-encoder-17m)
-(MIT), a small network that already knows English and program code. We compared
-it with the version that is twice as large: at the same number of false
-alarms, both found about the same share of the harmful skills that the rules
-miss.
+**Why one comes with the app.** At first there was only the tool to train one
+(`ai/`, in Python). That takes hours and a command line, so most people would
+have stayed without a model. Now one is in the app
+(`resources/skills.skillmodel`, 22 MB) and switched on, also after an update.
+It finds 35 of 55 harmful skills that the rules miss, but it also reports about
+one in five harmless ones. We accept that because its report alone only leads
+to *Caution*, and because one click switches it off. Nobody has to trust a file
+of unknown origin: every step, every source and every number can be repeated
+with the tool.
+
+**Why users can train their own.** Everybody has to be allowed to use the model
+in the app and to pass it on, also commercially. So it must not learn from the
+collection that helps most (see below), and it misses attacks that a model of
+one's own finds. Users can also add skills of their own. The tool has to run on
+an ordinary computer, with less than 5 GB of memory and without a graphics card.
+That rules out large language models. The base is
+[Ettin-17M](https://huggingface.co/jhu-clsp/ettin-encoder-17m) (MIT), a small
+network that already knows English and program code. We compared it with the
+version that is twice as large: at the same number of false alarms, both found
+about the same share of the harmful skills that the rules miss.
 
 **What it learns from** (`ai/src/skillmanager_ai/sources.py`). Published
 collections, each at a fixed version. All but one allow any use (MIT, CC BY
@@ -342,11 +357,11 @@ research only and is not used, neither for training nor for measuring. What is
 stored on the disk are numbers, not texts, so that no virus scanner or agent
 trips over the harmful skills.
 
-**A model to pass on.** With `train --free`, the part of SkillTrustBench that
-is usually learned from is left out before anything is learned, grouped or
-chosen, as if it did not exist. The other part still serves to measure. The
-result may be passed on and used commercially; `ai/NOTICE.md` has the names
-that the other licenses ask for. For it we also tried three more free
+**The model in the app** was made with `train --free`. The part of
+SkillTrustBench that is usually learned from is then left out before anything
+is learned, grouped or chosen, as if it did not exist. The other part still
+serves to measure. The result may be passed on and used commercially, together
+with the text of `ai/NOTICE.md`. For it we also tried three more free
 collections of attack texts. With them, one network found 139 instead of 133 of
 221 harmful skills that the rules miss, but also reported 81 instead of 70 of
 400 harmless ones. That is no clear gain, so they are not used.
@@ -490,8 +505,8 @@ from it.
 Then the tool counts, in the part of SkillTrustBench that was held back, how
 many harmless skills the model reports and how many of the harmful ones that
 the rules miss. Only these show what the model adds. The app shows both
-numbers. [accuracy.md](accuracy.md#harmful-skills) has the results of one
-model.
+numbers. [accuracy.md](accuracy.md#harmful-skills) has the results of the model
+in the app and of one that was trained in the usual way.
 
 **File.** One file with a header (JSON), the tokenizer, the weights of the
 words and the graph with the networks (ONNX). The app does not need to know how
@@ -500,15 +515,21 @@ from it.
 The tokenizer is compressed, and a small file could unpack to more than there
 is memory, so its size has a limit.
 
-**In the app.** The app copies the chosen file into its own folder and looks
-at every scanned skill, also at the ones that were scanned before. It computes
-with WebAssembly (`onnxruntime-web`): no Python, no separate library for every
-system, and the networks only reach the memory they were given. It does so in a
-separate thread, with up to four cores and ten minutes per skill. If that
-does not work, the skill is *Partly inspected* instead of *Nothing suspicious*,
-and the details say why. The thread has a memory limit of its own, and it ends
-at once if the user cancels the scan or chooses another model. No text leaves
-the computer.
+**In the app.** If the user has chosen a model of their own, the app uses that
+one, otherwise the one that came with it, and none if the model is switched off
+(`src/main/ai/model-store.ts`). Of a chosen file it keeps a copy in its own
+folder, so the original can be moved or trained again. If the copy is damaged,
+the included model steps in. If it only cannot be read for a moment, for example
+because a virus scanner has it open, the old answers stay. After every change,
+and after an update that brings another model, the app looks at all scanned
+skills again in the background. The sidebar says how far it is, because verdicts
+can change meanwhile. It computes with WebAssembly (`onnxruntime-web`): no
+Python, no separate library for every system, and the networks only reach the
+memory they were given. It does so in a separate thread, with up to four cores
+and ten minutes per skill. If that does not work, the skill is *Partly
+inspected* instead of *Nothing suspicious*, and the details say why. The thread
+has a memory limit of its own, and it ends at once if the user cancels the scan
+or chooses another model. No text leaves the computer.
 
 **In the verdict** (5.3), a report of the model is one strong sign: 3 points,
 so *Caution*. The model is never enough for *Do not install*, because it can
@@ -530,9 +551,10 @@ only show a place, not name a reason. Together with another strong sign, it is.
 - **Export** the current (filtered) list with results as JSON, CSV or Markdown.
 - **Settings**: locations (on/off, found/missing), custom/project folders,
   SkillSpector (path, version, mode, provider, keys, OSV snapshot,
-  concurrency, timeout), verdict, AI model (choose or remove the file, how
-  many harmful and harmless skills it reported when it was measured),
-  appearance (system/light/dark), language (English/Deutsch).
+  concurrency, timeout), verdict, AI model (on or off, the included one or one
+  of the user's own, how many harmful and harmless skills it reported when it
+  was measured), appearance (system/light/dark), language
+  (English/Deutsch/Français).
 
 ### 5.6 Security of the app itself
 
@@ -557,6 +579,8 @@ only show a place, not name a reason. Together with another strong sign, it is.
   made-up stories, so they need no internet and take a few minutes. The
   app and the tool check the same small model and the same skills
   (`ai/tests/fixtures`) and have to come to the same result.
+- The model in the app has a test of its own: the app can read the file, and all
+  its sources allow any use and are named in the notice.
 - Playwright `_electron` smoke test: app starts, lists fixture skills,
   filters, opens details, shows a scan result produced by a fake CLI.
 - CI on Ubuntu, macOS and Windows; release builds on tags.

@@ -60,6 +60,7 @@ Startet die App mit `/tmp/demo-home` als Home-Ordner und `/tmp/demo-data` für i
 | `tests` | Unit-Tests (Vitest) |
 | `e2e` | End-to-End-Tests (Playwright), die die echte App mit einem Fake-SkillSpector starten |
 | `ai` | Das Werkzeug, das das KI-Modell trainiert: ein eigenes Python-Programm mit [eigener Anleitung](ai/README.de.md) |
+| `resources` | Das KI-Modell, das mit der App kommt, erstellt [mit diesem Werkzeug](ai/README.de.md#das-mitgelieferte-modell) |
 | `docs/design.md` | Das Design und die Gründe dafür (Englisch) |
 
 ## Prüfungen ausführen

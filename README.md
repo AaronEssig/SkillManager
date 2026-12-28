@@ -16,7 +16,7 @@ SkillManager is a desktop app for macOS and Windows (Linux works too). It finds 
 - **Security scans with SkillSpector** for one skill, a selection, the filtered list or everything, several in parallel. Results are saved and marked when a skill changes after its scan.
 - **A verdict with reasons.** SkillSpector's score also rises for things that useful skills do, such as reading an API key or calling a server. SkillManager therefore reads every text file of a skill itself and combines what it finds with those SkillSpector rules that tell harmful skills from harmless ones. The Security tab lists each reason with file and line, and how much it counts. SkillSpector's own score stays visible, and a setting shows its verdict alone.
 - **Files nobody could read are shown separately.** SkillManager also reads large text files that SkillSpector only reads in part. What remains, such as compiled programs, does not count as a risk, but the skill is marked *Partly inspected* and the files are listed. You can mark a file as reviewed; the mark ends when the file changes.
-- **An AI model that you train yourself** (optional). It reads the texts of the skills and finds many harmful ones that fixed rules miss. The tool for it is in this repository and gets by with less than 5 GB of memory and no graphics card. The model runs on your computer only.
+- **An AI model is included.** It reads the texts of the skills and finds harmful ones that fixed rules miss. It runs on your computer only, and you can switch it off. You can also train a stronger one yourself: the tool for that is in this repository and gets by with less than 5 GB of memory and no graphics card.
 - **Findings you can act on:** for every SkillSpector finding the severity, location (file and line), why it matters, how to fix it, the code, and the full JSON report.
 - **Format check** against the [Agent Skills specification](https://agentskills.io) (frontmatter, name, description).
 - **Skill details:** description, agents, folders, plugin, license, allowed tools, rendered and raw `SKILL.md`, and a file viewer. Files are only displayed, never run.
@@ -95,25 +95,35 @@ Then click *Check again* in SkillManager.
 - **Static analysis** (default) runs on your computer and needs no account. SkillSpector looks up the names and versions of the skill's dependencies on [OSV.dev](https://osv.dev); set an offline OSV database folder in the settings to avoid that.
 - **Static + LLM analysis** adds a semantic review by a language model. The skill's files are sent to the provider you choose (NVIDIA Build, Anthropic, OpenAI, Azure OpenAI, Gemini on Google Cloud, AWS Bedrock, MiniMax, a local Ollama, any OpenAI-compatible endpoint, or a locally signed-in Claude, Gemini or OpenCode CLI). API keys are stored with your operating system's secure storage and are only passed to the scan process.
 
-## Train your own AI model
+## The AI model
 
-Some harmful skills contain nothing that fixed rules recognise as an attack. A small AI model finds many of them: in our measurement all 55 from a public collection, but fewer from a real directory. You train it yourself, on your own computer:
+Some harmful skills contain nothing that fixed rules recognise as an attack. The app therefore comes with a small AI model that reads the texts of the skills. Of 55 such skills from a public collection, it finds 35. This has its price: a scan takes longer, on our test computer about ten seconds per skill, and about one in five harmless skills is reported by mistake. Under *Settings* → *AI model* you can switch it off.
+
+A model that you train yourself is stronger: in the same measurement, it found all 55. We cannot include it, because it also learns from a collection that may only be used for non-commercial purposes. You train it on your own computer:
 
 ```bash
 cd ai
 uv run skillmanager-ai train
 ```
 
-The first command goes to the folder of the tool (in a copy of this repository), the second one loads the training data, trains the model and measures how good it is. After that, choose the finished file in SkillManager under *Settings* → *AI model*.
+The first command goes to the folder of the tool (in a copy of this repository), the second one loads the training data, trains the model and measures how good it is. After that, choose the finished file in SkillManager under *Settings* → *AI model*. It takes the place of the included one.
 
-[The guide](ai/README.md) explains every step, what the model can and cannot do, and how to teach it skills of your own.
+[The guide](ai/README.md) explains every step, what the two models can and cannot do, and how to teach yours skills of your own.
 
 ## How reliable is the verdict?
 
 No automatic check finds everything, and none is always right.
 
-- **Harmless skills:** We scanned 407 skills from the collections of Anthropic, Hugging Face, Microsoft, OpenAI, Trail of Bits and Vercel that we had not looked at while writing the rules. SkillManager marked 381 (93.6 %) as *Nothing suspicious*, 22 as *Caution* or *Partly inspected* and 4 as *Do not install*. With version 0.2.0, only 224 (55.0 %) passed, and 62 were marked as *Do not install*. Most of the false alarms we saw there are corrected by now.
-- **Harmful skills:** Of 589 harmful skills from the collection SkillTrustBench that we had set aside for the measurement, SkillManager marked 55 (9.3 %) as *Nothing suspicious*; with an [AI model that you train yourself](ai/README.md), none. In return, the model wrongly reports about one in seven harmless ones. This is no guarantee: of the skills that the directory ClawHub itself accuses of harm or deception, more than one in three gets through even with the model. Look at the reasons in the Security tab, use SkillSpector's LLM analysis as a second opinion, and only install skills from sources you trust.
+We measured with skills that the AI models have not learned from. The table says how many of them got the verdict *Nothing suspicious*. For harmful skills, fewer is better; for harmless ones, more.
+
+| Skills | Without an AI model | With the included one | With one you train yourself |
+| --- | --- | --- | --- |
+| 589 harmful ones from the collection SkillTrustBench | 55 (9.3 %) | **20 (3.4 %)** | 0 |
+| 460 harmless ones from the same collection | 440 (95.7 %) | **372 (80.9 %)** | 404 (87.8 %) |
+| 143 harmless ones by Anthropic, Hugging Face, OpenAI, Trail of Bits and Vercel | 141 (98.6 %) | **123 (86.0 %)** | 121 (84.6 %) |
+
+- **Harmless skills** that only the AI model reports are marked as *Caution*, never as *Do not install*. It is strict on purpose: a false alarm costs you a few minutes, an attack that gets through perhaps your passwords.
+- **Harmful skills** still get through, so this is no guarantee. Of the skills that the directory ClawHub itself accuses of harm or deception, more than one in three stayed undetected even with an AI model. Look at the reasons in the Security tab, use SkillSpector's LLM analysis as a second opinion, and only install skills from sources you trust.
 
 [What we measured, what is not found and how to repeat it](docs/accuracy.md)
 
@@ -130,7 +140,8 @@ No automatic check finds everything, and none is always right.
 - SkillManager is open source under the [MIT license](LICENSE).
 - [NVIDIA SkillSpector](https://github.com/NVIDIA/SkillSpector) is open source under the Apache-2.0 license. SkillManager does not contain or redistribute it; it runs the copy you install yourself.
 - SkillManager is an independent project. It is not affiliated with, endorsed by or sponsored by NVIDIA. NVIDIA and SkillSpector are trademarks of NVIDIA Corporation and are used here only to name the tool SkillManager works with. The same applies to the names of the agents listed above.
-- No AI model is included. The training tool loads a base model and collections of skills; [its guide](ai/README.md#data-and-licenses) names all of them. One of the collections may only be used for non-commercial purposes, so the same applies to every model that you train with it. With the option `--free`, a model learns nothing from that collection, and [you may pass it on freely](ai/README.md#a-model-to-pass-on).
+- The included AI model has only learned from collections that allow any use, also commercial use. Whoever passes it on, alone or as part of the app, has to say what it learned from. The text for that is in [ai/NOTICE.md](ai/NOTICE.md), and in the app as `licenses/ai-model.md`.
+- A model that you train yourself also learns from a collection that may only be used for non-commercial purposes, so the same applies to that model. With the option `--free`, it leaves this collection out. [The guide](ai/README.md#data-and-licenses) names all collections.
 - The app contains open-source libraries. Their licenses are in the program folder under `resources/licenses` (macOS: `SkillManager.app/Contents/Resources/licenses`).
 - All verdicts are automated estimates. "Nothing suspicious" means that no sign of harm was found; it is not a guarantee. Only install skills from sources you trust.
 

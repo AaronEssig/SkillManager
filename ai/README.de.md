@@ -1,6 +1,11 @@
 # KI-Modell für SkillManager
 
-Ein kleines KI-Modell, das die Texte von Skills liest und verdächtige meldet. Es findet viele schädliche Skills, die feste Regeln übersehen. Du trainierst das Modell selbst, auf deinem eigenen Computer: Es braucht weniger als 5 GB Arbeitsspeicher und keine Grafikkarte. Danach benutzt SkillManager es bei jeder Prüfung mit.
+Ein kleines KI-Modell, das die Texte von Skills liest und verdächtige meldet. Es findet schädliche Skills, die feste Regeln übersehen. SkillManager bringt eines mit, du musst also nichts tun, um es zu benutzen.
+
+In diesem Ordner liegt das Werkzeug, mit dem es entstanden ist. Damit kannst du ein eigenes Modell trainieren, auf deinem eigenen Computer: Dafür reichen weniger als 5 GB Arbeitsspeicher, und eine Grafikkarte brauchst du nicht. Zwei Gründe sprechen dafür:
+
+- **Es findet mehr.** Dein Modell darf auch aus einer Sammlung lernen, die nur nicht kommerzielle Zwecke erlaubt. [In unserer Messung](#wie-gut-ist-es) fand es alle 55 schädlichen Skills, die die festen Regeln übersehen, das mitgelieferte 35.
+- **Du kannst ihm etwas beibringen.** Werden Skills von dir zu Unrecht gemeldet, kann dein Modell lernen, dass sie harmlos sind.
 
 [English version](README.md)
 
@@ -45,9 +50,9 @@ Auf unserem Testcomputer mit vier Kernen dauerte alles zusammen etwa 105 Minuten
 
 Du kannst jederzeit mit Strg+C aufhören, auch während des Ladens. Derselbe Befehl macht später dort weiter. Geht der Computer in den Ruhezustand, pausiert auch das Training.
 
-Willst du das Modell an andere weitergeben, dann trainiere es mit `uv run skillmanager-ai train --free`. Es lernt so nur aus Sammlungen, die jede Nutzung erlauben, findet dafür aber weniger Angriffe. Näheres steht unter [Ein Modell zum Weitergeben](#ein-modell-zum-weitergeben).
+Willst du das Modell an andere weitergeben, dann trainiere es mit `uv run skillmanager-ai train --free`. Es lernt so wie [das mitgelieferte Modell](#das-mitgelieferte-modell) nur aus Sammlungen, die jede Nutzung erlauben, findet dafür aber weniger Angriffe.
 
-**5. In SkillManager auswählen** (ab Version 0.3.0): Unter *Einstellungen* → *KI-Modell* auf *Auswählen…* klicken und die Datei `ai/model/skills.skillmodel` öffnen. Die App behält eine Kopie davon und schaut sich damit auch die Skills an, die du schon geprüft hast. Auf unserem Testcomputer dauert das etwa zehn Sekunden pro Skill, bei sehr langen mehr als eine Minute.
+**5. In SkillManager auswählen:** Unter *Einstellungen* → *KI-Modell* auf *Eigenes auswählen…* klicken (in Version 0.3.0 heißt der Knopf *Auswählen…*) und die Datei `ai/model/skills.skillmodel` öffnen. Die App behält eine Kopie davon und benutzt sie statt des mitgelieferten Modells. Sie schaut sich damit auch die Skills an, die du schon geprüft hast. Auf unserem Testcomputer dauert das etwa zehn Sekunden pro Skill, bei sehr langen mehr als eine Minute. Mit *Mitgeliefertes benutzen* kommst du jederzeit zurück.
 
 ## Skills ohne die App prüfen
 
@@ -75,20 +80,20 @@ Hast du dich geirrt, füge denselben Skill mit der anderen Angabe noch einmal hi
 
 ## Wie gut ist es?
 
-Wir haben ein Modell genau nach dieser Anleitung trainiert, ohne eigene Skills, und ihm dann Skills gezeigt, aus denen es nicht gelernt hat. Die Tabelle sagt, wie viele davon SkillManager als *Unauffällig* einstuft. Bei schädlichen Skills ist weniger besser, bei harmlosen mehr.
+Wir haben ein Modell genau nach dieser Anleitung trainiert, ohne eigene Skills. Dann haben wir ihm und dem mitgelieferten Skills gezeigt, aus denen sie nicht gelernt haben. Die Tabelle sagt, wie viele davon SkillManager als *Unauffällig* einstuft. Bei schädlichen Skills ist weniger besser, bei harmlosen mehr.
 
-| Skills | SkillManager allein | Mit dem KI-Modell | Mit einem Modell aus `--free` |
+| Skills | Ohne KI-Modell | Mit dem mitgelieferten | Mit einem eigenen |
 | --- | --- | --- | --- |
-| 589 schädliche aus SkillTrustBench | 55 (9,3 %) | **0** | 20 (3,4 %) |
-| 460 harmlose aus SkillTrustBench | 440 (95,7 %) | 404 (87,8 %) | 372 (80,9 %) |
-| 570 harmlose von ClawHub, zufällig ausgewählt | 521 (91,4 %) | 440 (77,2 %) | 441 (77,4 %) |
-| 143 harmlose von Anthropic, Hugging Face, OpenAI, Trail of Bits und Vercel | 141 (98,6 %) | 121 (84,6 %) | 123 (86,0 %) |
+| 589 schädliche aus SkillTrustBench | 55 (9,3 %) | 20 (3,4 %) | **0** |
+| 460 harmlose aus SkillTrustBench | 440 (95,7 %) | 372 (80,9 %) | 404 (87,8 %) |
+| 570 harmlose von ClawHub, zufällig ausgewählt | 521 (91,4 %) | 441 (77,4 %) | 440 (77,2 %) |
+| 143 harmlose von Anthropic, Hugging Face, OpenAI, Trail of Bits und Vercel | 141 (98,6 %) | 123 (86,0 %) | 121 (84,6 %) |
 
-Mit dem KI-Modell rutschte keiner der 589 schädlichen Skills durch, und 993 von allen 1049 Urteilen (94,7 %) waren richtig. Die anderen waren alle Fehlalarme. Meldet nur das Modell etwas, lautet das Urteil *Vorsicht* und nie *Nicht installieren*. Wie wir gemessen haben und warum die Zahlen etwas zu gut sein können, steht in [accuracy.md](../docs/accuracy.md#harmful-skills) (englisch).
+Mit dem selbst trainierten Modell rutschte keiner der 589 schädlichen Skills durch, und 993 von allen 1049 Urteilen (94,7 %) waren richtig. Die anderen waren alle Fehlalarme. Meldet nur das Modell etwas, lautet das Urteil *Vorsicht* und nie *Nicht installieren*. Wie wir gemessen haben und warum die Zahlen etwas zu gut sein können, steht in [accuracy.md](../docs/accuracy.md#harmful-skills) (englisch).
 
-Das Modell in der letzten Spalte ist [mit `--free`](#ein-modell-zum-weitergeben) trainiert und hat nie einen Skill aus SkillTrustBench gesehen. Von den 55 schädlichen, die SkillManager allein übersieht, findet es 35 (64 %), und es meldet mehr der harmlosen. Dafür zeigen seine Zahlen besser, wie gut ein Modell mit Angriffen zurechtkommt, die es nicht kennt.
+Das mitgelieferte Modell ist [mit `--free`](#das-mitgelieferte-modell) trainiert und hat nie einen Skill aus SkillTrustBench gesehen. Von den 55 schädlichen, die SkillManager ohne Modell übersieht, findet es 35 (64 %), und es meldet mehr der harmlosen. Dafür zeigen seine Zahlen besser, wie gut ein Modell mit Angriffen zurechtkommt, die es nicht kennt.
 
-**Das ist keine Garantie.** Fast alle schädlichen Skills in der ersten Zeile hat ein Programm erzeugt, das Angriffe in harmlose Skills eingebaut hat, und das Modell hat aus anderen Skills desselben Programms gelernt. Deshalb haben wir auch ausprobiert, was es nicht kennen kann, beides mit einem einfacheren Modell aus nur einem Netz:
+**Das ist keine Garantie.** Fast alle schädlichen Skills in der ersten Zeile hat ein Programm erzeugt, das Angriffe in harmlose Skills eingebaut hat, und dein eigenes Modell hat aus anderen Skills desselben Programms gelernt. Deshalb haben wir auch ausprobiert, was ein Modell nicht kennen kann, beides mit einem einfacheren Modell aus nur einem Netz:
 
 - **Neue Arten von Angriffen.** Für einen Versuch haben wir ein Modell trainiert, das sechs Arten von Angriffen nie gesehen hat, zum Beispiel Dienste, die im Hintergrund weiterlaufen, veränderte Einstellungsdateien und Einträge im Gedächtnis des Agenten. Von 98 Skills mit solchen Angriffen fand SkillManager allein 62, zusammen mit diesem Modell 91 (93 %).
 - **Skills aus einem echten Verzeichnis.** ClawHub prüft seine Skills selbst und begründet das Urteil in einem Satz. Für einen zweiten Versuch haben wir 196 Skills zurückgehalten, deren Begründung von Schaden oder Täuschung spricht. SkillManager allein stufte 142 davon (72 %) als *Unauffällig* ein, mit dem KI-Modell noch 73 (37 %). Mehr als jeder dritte rutscht also trotzdem durch. Viele dieser Skills greifen nicht deinen Computer an, sondern täuschen dich oder andere: Sie erfinden Ergebnisse, schicken Daten an eine Adresse, die sie nicht nennen, oder umgehen Sperren.
@@ -122,18 +127,19 @@ Das Werkzeug lädt diese Sammlungen von Hugging Face und GitHub, immer genau die
 
 Das Grundmodell ist [Ettin-Encoder 17M](https://huggingface.co/jhu-clsp/ettin-encoder-17m) der Johns Hopkins University, ebenfalls unter der MIT-Lizenz.
 
-**Nur für nicht kommerzielle Zwecke.** SkillTrustBench darf nicht für kommerzielle Zwecke benutzt werden. Dein Modell hat daraus gelernt, also benutze auch das Modell nicht kommerziell. Wenn du es weitergibst, dann unter derselben Lizenz, und nenne dabei, woraus es gelernt hat; die Namen und Lizenzen stehen auch in der Modelldatei. Die anderen Sammlungen und das Grundmodell erlauben jede Nutzung.
+**Nur für nicht kommerzielle Zwecke.** SkillTrustBench darf nicht für kommerzielle Zwecke benutzt werden. Dein Modell hat daraus gelernt, also benutze auch das Modell nicht kommerziell. Wenn du es weitergibst, dann unter derselben Lizenz, und nenne dabei, woraus es gelernt hat; die Namen und Lizenzen stehen auch in der Modelldatei. Die anderen Sammlungen und das Grundmodell erlauben jede Nutzung. Das mitgelieferte Modell hat nur aus diesen gelernt.
 
-### Ein Modell zum Weitergeben
+### Das mitgelieferte Modell
 
 ```bash
 uv run skillmanager-ai train --free
 ```
 
-Trainiert ein Modell, das nichts aus SkillTrustBench gelernt hat: weder die beiden Netze noch der Blick aufs Ganze noch die Schwellen. Alles andere erlaubt jede Nutzung, auch eine kommerzielle. Dieses Modell darfst du also weitergeben und in andere Programme einbauen. Es findet aber weniger Angriffe: Wie viele, sagt [die Tabelle weiter oben](#wie-gut-ist-es). Gibst du es weiter, musst du nennen, woraus es gelernt hat; den fertigen Text dafür findest du in [NOTICE.md](NOTICE.md).
+So haben wir es erstellt. Mit `--free` lernt ein Modell nichts aus SkillTrustBench: weder die beiden Netze noch der Blick aufs Ganze noch die Schwellen. Alles andere erlaubt jede Nutzung, auch eine kommerzielle. Das mitgelieferte Modell oder eines, das du so trainierst, darfst du also weitergeben und in andere Programme einbauen. Dabei musst du nennen, woraus es gelernt hat; den fertigen Text dafür findest du in [NOTICE.md](NOTICE.md). Auch der App liegt er bei, als `licenses/ai-model.md`.
 
 - **Messen.** Auch dieses Modell misst das Werkzeug mit dem zurückgehaltenen Teil von SkillTrustBench. Den darfst du ebenfalls nur nicht kommerziell benutzen.
 - **Eigene Skills.** Hast du welche dazugegeben, achte darauf, dass auch ihre Lizenz das Weitergeben erlaubt.
+- **Das mitgelieferte ersetzen.** Es ist die Datei `resources/skills.skillmodel` in diesem Repository. Kopiere die neue dorthin und führe `npm test` aus: Die Tests stellen sicher, dass die App sie lesen kann, dass alle ihre Quellen jede Nutzung erlauben und dass NOTICE.md sie nennt. Die Zahlen in dieser Anleitung und in [accuracy.md](../docs/accuracy.md) gehören zum Modell vom 28. Dezember 2026, miss also neu.
 
 Im Repository liegen zwei Listen mit Nummern von Skills, aber keine Texte daraus:
 

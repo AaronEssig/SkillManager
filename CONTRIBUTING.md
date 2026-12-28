@@ -60,6 +60,7 @@ Starts the app with `/tmp/demo-home` as home folder and `/tmp/demo-data` for its
 | `tests` | Unit tests (Vitest) |
 | `e2e` | End-to-end tests (Playwright), which start the real app with a fake SkillSpector |
 | `ai` | The tool that trains the AI model, a Python program of its own with [its own guide](ai/README.md) |
+| `resources` | The AI model that comes with the app, made [with that tool](ai/README.md#the-model-that-comes-with-the-app) |
 | `docs/design.md` | The design and the reasons behind it |
 
 ## Run the checks
