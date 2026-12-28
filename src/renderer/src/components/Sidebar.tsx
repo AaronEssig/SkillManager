@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react'
+import { useAiProgress } from '../derived'
 import { useT } from '../i18n'
 import { useStore, type Page } from '../store'
 import { BrandMark, IconOverview, IconRefresh, IconSettings, IconSkills, IconStop } from './Icons'
@@ -40,6 +41,7 @@ export function Sidebar(): ReactElement {
       <div className="sidebar-foot">
         <ScanProgress />
         <SkillspectorMini />
+        <AiMini />
         <button type="button" className="btn small ghost" style={{ justifyContent: 'flex-start' }} disabled={discovering} onClick={() => void discover()}>
           <IconRefresh size={14} />
           {discovering ? t('common.rescanning') : t('common.rescan')}
@@ -60,12 +62,29 @@ function SkillspectorMini(): ReactElement {
     dot = status.found ? 'ok' : 'bad'
     text = status.found ? t('ss.ready', { version: status.version ?? '' }) : t('ss.missing')
   }
+  return <Mini dot={dot} text={text} onClick={() => setPage(status?.found ? 'settings' : 'overview')} />
+}
+
+/**
+ * Says that the AI model is looking at skills that were scanned before, for
+ * example after an update. Verdicts can change while it does.
+ */
+function AiMini(): ReactElement | null {
+  const t = useT()
+  const progress = useAiProgress()
+  const scanning = useStore((s) => s.queue.running + s.queue.queued > 0)
+  const setPage = useStore((s) => s.setPage)
+  if (!progress || scanning || progress.answered === progress.scanned) return null
+  return <Mini dot="wait" text={t('ai.running', { done: progress.answered, total: progress.scanned })} onClick={() => setPage('settings')} />
+}
+
+function Mini({ dot, text, onClick }: { dot: string; text: string; onClick: () => void }): ReactElement {
   return (
     <button
       type="button"
       className="ss-mini"
       style={{ border: 0, background: 'none', padding: 0, textAlign: 'left', cursor: 'pointer' }}
-      onClick={() => setPage(status?.found ? 'settings' : 'overview')}
+      onClick={onClick}
     >
       <span className={`dot ${dot}`} />
       <span>{text}</span>

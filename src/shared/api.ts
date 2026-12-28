@@ -66,10 +66,11 @@ export interface SkillManagerApi {
   getQueue(): Promise<QueueSnapshot>
   onScanEvent(callback: (event: ScanEvent) => void): () => void
 
-  /** The AI model in use, or null. */
+  /** The AI model that is used unless the settings switch it off, or null if it cannot be read. */
   getAiModel(): Promise<AiModel | null>
   /** Asks for a file and uses it as the AI model. */
   chooseAiModel(): Promise<AiModelChange>
+  /** Goes back to the AI model that comes with the app. */
   removeAiModel(): Promise<AiModelChange>
 
   readSkillFile(skillId: string, relPath: string): Promise<FileContent>

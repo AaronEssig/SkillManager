@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { duplicateNames, filterSkills, sortSkills } from '@shared/filters'
+import { duplicateNames, filterSkills, isOutdated, sortSkills } from '@shared/filters'
 import { createSkillSearch } from '@shared/search'
 import type { JobState, Skill } from '@shared/types'
 import type { Lang } from './i18n'
@@ -45,6 +45,20 @@ export function useVisibleSkills(): Skill[] {
     }
     return sortSkills(filtered, sortKey, sortDir, results, reviewed)
   }, [skills, results, reviewed, query, filter, sortKey, sortDir, duplicates, search])
+}
+
+/** How far the AI model is with the scanned skills, or null if none is used. */
+export function useAiProgress(): { scanned: number; answered: number; failed: number } | null {
+  const skills = useSkills()
+  const results = useStore((s) => s.results)
+  const model = useStore((s) => s.aiModel)
+  const used = useStore((s) => !!s.settings?.useAiModel && !s.settings.skillspector.coverageGapsAsRisk)
+  return useMemo(() => {
+    if (!model || !used) return null
+    const scanned = skills.filter((s) => results[s.id]?.checks && !isOutdated(s, results[s.id]))
+    const answers = scanned.map((s) => results[s.id].ai).filter((ai) => ai?.model === model.id)
+    return { scanned: scanned.length, answered: answers.length, failed: answers.filter((ai) => ai?.error).length }
+  }, [skills, results, model, used])
 }
 
 export function useJobState(skillId: string): JobState | undefined {

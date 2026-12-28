@@ -231,6 +231,13 @@ describe('settings', () => {
     expect(s.skillspector.concurrency).toBe(4)
     expect(s.skillspector.mode).toBe('static')
   })
+
+  it('uses the AI model unless the user switched it off', () => {
+    expect(normalizeSettings({ version: 1, language: 'de' }).useAiModel).toBe(true)
+    const off = applySettingsPatch(DEFAULT_SETTINGS, { useAiModel: false })
+    expect(off.useAiModel).toBe(false)
+    expect(applySettingsPatch(off, { theme: 'dark' }).useAiModel).toBe(false)
+  })
 })
 
 describe('spec validation', () => {

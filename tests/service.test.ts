@@ -71,6 +71,7 @@ async function setup(extra: Record<string, string> = {}, deps: Partial<ServiceDe
     cipher: fakeCipher,
     check: checkSkill,
     ai: { run: () => Promise.reject(new Error('no model')), close: () => Promise.resolve() },
+    includedModel: path.join(userData, 'no.skillmodel'),
     emit: (e) => events.push(e),
     ...deps
   })

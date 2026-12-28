@@ -3,6 +3,7 @@ import path from 'node:path'
 import { BrowserWindow, Menu, app, nativeTheme, safeStorage, shell } from 'electron'
 import { CH } from '@shared/api'
 import type { AiCheck, AppInfo } from '@shared/types'
+import includedModel from '../../resources/skills.skillmodel?asset'
 import type { AiRequest } from './ai/request'
 import startAi from './ai.worker?nodeWorker'
 import { CheckRunner } from './check-runner'
@@ -37,6 +38,7 @@ const service = new SkillManagerService({
   },
   check: (skillDir, files) => checks.run(skillDir, files),
   ai,
+  includedModel,
   emit: (event) => {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(CH.scanEvent, event)
   }

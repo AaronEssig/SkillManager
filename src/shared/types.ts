@@ -181,13 +181,15 @@ export interface ScanResult {
   ai?: AiCheck
 }
 
-/** The AI model that the user trained with the tool in ai/. */
+/** An AI model that was trained with the tool in ai/. */
 export interface AiModel {
   id: string
   /** The day it was made, e.g. "2026-12-22". */
   created: string
   /** What the tool measured with an independent collection. `missed`: harmful skills that the fixed rules miss. */
   results: Record<'harmless' | 'missed', [skills: number, reported: number]>
+  /** True if the user chose it, false for the one that comes with the app. */
+  own: boolean
 }
 
 /** What the AI model says about a skill. */
@@ -399,6 +401,8 @@ export interface Settings {
   enabledLocations: string[]
   customFolders: string[]
   projectFolders: string[]
+  /** An AI model looks at every scanned skill, too. */
+  useAiModel: boolean
   skillspector: SkillspectorSettings
 }
 

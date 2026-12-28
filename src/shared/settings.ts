@@ -9,6 +9,7 @@ export const DEFAULT_SETTINGS: Settings = {
   enabledLocations: [],
   customFolders: [],
   projectFolders: [],
+  useAiModel: true,
   skillspector: {
     executablePath: '',
     mode: 'static',
@@ -72,6 +73,7 @@ export function normalizeSettings(raw: unknown): Settings {
     enabledLocations: strList(r.enabledLocations),
     customFolders: strList(r.customFolders, 100),
     projectFolders: strList(r.projectFolders, 100),
+    useAiModel: r.useAiModel !== false,
     skillspector: {
       executablePath: str(s.executablePath, ''),
       mode: oneOf(s.mode, ['static', 'llm'] as const, d.skillspector.mode),

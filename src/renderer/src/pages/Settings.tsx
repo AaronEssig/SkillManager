@@ -1,12 +1,11 @@
 import { useEffect, useState, type ReactElement } from 'react'
 import type { AiModelError, SecretStatus } from '@shared/api'
 import { AGENTS } from '@shared/agents'
-import { isOutdated } from '@shared/filters'
 import { PROVIDERS, providerById, type ProviderField } from '@shared/providers'
 import type { AiModel, LanguageSetting, ScanMode, SkillLocation, ThemeSetting } from '@shared/types'
 import { ExternalLink, SkillspectorSetup } from '../components/Common'
 import { IconPlus, IconRefresh } from '../components/Icons'
-import { shortPath, useSkills } from '../derived'
+import { shortPath, useAiProgress } from '../derived'
 import { useLang, useT, type MessageKey, type T } from '../i18n'
 import { useStore } from '../store'
 
@@ -558,13 +557,15 @@ const MODEL_ERRORS: Record<AiModelError, MessageKey> = {
   damaged: 'settings.aiDamaged'
 }
 
-/** The AI model that the user trained. */
+/** Whether an AI model looks at the skills, and which one. */
 function AiSection(): ReactElement {
   const t = useT()
   const lang = useLang()
   const model = useStore((s) => s.aiModel)
   const setAiModel = useStore((s) => s.setAiModel)
+  const on = useStore((s) => s.settings!.useAiModel)
   const unused = useStore((s) => s.settings!.skillspector.coverageGapsAsRisk)
+  const update = useStore((s) => s.updateSettings)
   const toast = useStore((s) => s.toast)
 
   const change = async (what: 'choose' | 'remove'): Promise<void> => {
@@ -579,41 +580,63 @@ function AiSection(): ReactElement {
         {t('settings.aiHint')} <ExternalLink href={GUIDE + (lang === 'de' ? 'README.de.md' : 'README.md')}>{t('settings.aiGuide')}</ExternalLink>
       </p>
       <div className="field">
-        <span className="label">{t('settings.aiFile')}</span>
-        <div className="control">
-          <div className="row-inline">
-            <span className={`dot ${model && !unused ? 'ok' : ''}`} />
+        <span className="label">{t('settings.aiUse')}</span>
+        <div className="control" role="radiogroup" aria-label={t('settings.aiUse')}>
+          <label className="radio-card">
+            <input type="radio" name="ai" checked={on} onChange={() => void update({ useAiModel: true })} />
             <span>
-              {model ? t('settings.aiModel', { date: new Date(`${model.created}T00:00`).toLocaleDateString(lang, { dateStyle: 'long' }) }) : t('settings.aiNone')}
+              {t('settings.aiOn')}
+              <small>{t('settings.aiOnHint')}</small>
             </span>
-            <button type="button" className="btn small" onClick={() => void change('choose')}>
-              {t('settings.browse')}
-            </button>
-            {model && (
-              <button type="button" className="btn small ghost" onClick={() => void change('remove')}>
-                {t('common.remove')}
-              </button>
-            )}
-          </div>
-          {model && <small>{unused ? t('settings.aiUnused') : <AiProgress model={model} />}</small>}
-          {model && <small>{measured(model, t)}</small>}
+          </label>
+          <label className="radio-card">
+            <input type="radio" name="ai" checked={!on} onChange={() => void update({ useAiModel: false })} />
+            <span>
+              {t('settings.aiOff')}
+              <small>{t('settings.aiOffHint')}</small>
+            </span>
+          </label>
         </div>
       </div>
+      {on && (
+        <div className="field">
+          <span className="label">{t('settings.aiFile')}</span>
+          <div className="control">
+            <div className="row-inline">
+              <span className={`dot ${!model ? 'bad' : unused ? '' : 'ok'}`} />
+              <span>
+                {model
+                  ? t(model.own ? 'settings.aiOwn' : 'settings.aiIncluded', {
+                      date: new Date(`${model.created}T00:00`).toLocaleDateString(lang, { dateStyle: 'long' })
+                    })
+                  : t('settings.aiNone')}
+              </span>
+              <button type="button" className="btn small" onClick={() => void change('choose')}>
+                {t('settings.aiChoose')}
+              </button>
+              {model?.own && (
+                <button type="button" className="btn small ghost" onClick={() => void change('remove')}>
+                  {t('settings.aiBack')}
+                </button>
+              )}
+            </div>
+            {model && <small>{unused ? t('settings.aiUnused') : <AiProgress />}</small>}
+            {model && <small>{measured(model, t)}</small>}
+          </div>
+        </div>
+      )}
     </section>
   )
 }
 
 /** How many skills the model has looked at. */
-function AiProgress({ model }: { model: AiModel }): ReactElement | null {
+function AiProgress(): ReactElement | null {
   const t = useT()
-  const skills = useSkills()
-  const results = useStore((s) => s.results)
-  const scanned = skills.filter((s) => results[s.id]?.checks && !isOutdated(s, results[s.id]))
-  const answers = scanned.map((s) => results[s.id].ai).filter((ai) => ai?.model === model.id)
-  const checked = answers.filter((ai) => !ai?.error).length
-  if (!scanned.length) return null
-  const state = answers.length < scanned.length ? 'settings.aiRunning' : checked < scanned.length ? 'settings.aiFailed' : 'settings.aiDone'
-  return <>{t(state, { checked, count: scanned.length })}</>
+  const progress = useAiProgress()
+  if (!progress?.scanned) return null
+  const { scanned, answered, failed } = progress
+  const state = answered < scanned ? 'settings.aiRunning' : failed ? 'settings.aiFailed' : 'settings.aiDone'
+  return <>{t(state, { checked: answered - failed, count: scanned })}</>
 }
 
 /** The numbers of skills and no shares: "100%" would promise more than a few dozen skills can prove. */

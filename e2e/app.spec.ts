@@ -84,6 +84,13 @@ test.beforeAll(async () => {
   win = await app.firstWindow()
 })
 
+/** Chooses in the open settings whether an AI model looks at the skills. */
+async function switchAi(use: 'With' | 'Without'): Promise<void> {
+  const option = win.getByRole('radio', { name: new RegExp(`^${use} AI model`) })
+  await option.click()
+  await expect(option).toBeChecked()
+}
+
 test.afterAll(async () => {
   await app?.close()
   await fs.rm(tmp, { recursive: true, force: true })
@@ -93,6 +100,17 @@ test('finds the installed skills and the scanner', async () => {
   await expect(win.getByRole('heading', { name: 'Your skills at a glance' })).toBeVisible()
   await expect(win.getByText('4 skills from 1 agent in 1 folder')).toBeVisible()
   await expect(win.getByText('SkillSpector 9.9.9 ready')).toBeVisible()
+})
+
+test('comes with an AI model that can be switched off', async () => {
+  await win.getByRole('button', { name: /^Settings/ }).click()
+  const section = win.getByRole('region', { name: 'AI model' })
+  await expect(section.getByRole('radio', { name: /^With AI model/ })).toBeChecked()
+  await expect(section).toContainText(/Included model of \w+ \d+, 20\d\d/)
+  // The next tests do not depend on what this model thinks of the samples.
+  await switchAi('Without')
+  await expect(section).not.toContainText('Included model of')
+  await win.getByRole('button', { name: /^Overview/ }).click()
 })
 
 test('scans all skills and shows the verdicts', async () => {
@@ -205,7 +223,7 @@ const choose = (file: string): Promise<void> =>
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [f] })
   }, file)
 
-test('uses an AI model that the user chooses, and forgets it again', async () => {
+test('asks the AI model that is switched on, also one of the user', async () => {
   // A tiny network that learned to find one sentence, and a skill with this sentence.
   const fixtures = path.join(ROOT, 'ai', 'tests', 'fixtures')
   const samples = JSON.parse(await fs.readFile(path.join(fixtures, 'toy.json'), 'utf8')) as { name: string; files: [string, string][] }[]
@@ -221,15 +239,20 @@ test('uses an AI model that the user chooses, and forgets it again', async () =>
   await win.locator('.detail').getByRole('button', { name: 'Scan', exact: true }).last().click()
   await expect(win.locator('.tag')).toContainText('Nothing suspicious')
 
+  await expect(win.locator('.sec-meta')).not.toContainText('AI model')
+
   await win.getByRole('button', { name: /^Settings/ }).click()
   const section = win.getByRole('region', { name: 'AI model' })
-  await expect(section).toContainText('No model chosen')
+  await switchAi('With')
+  // The real model that comes with the app. It has to be read first.
+  await expect(section).toContainText('Has looked at all 5 scanned skills.', { timeout: 60_000 })
   await choose(path.join(fixtures, 'toy.json'))
-  await section.getByRole('button', { name: 'Choose…' }).click()
+  await section.getByRole('button', { name: 'Choose your own…' }).click()
   await expect(win.getByRole('alert')).toContainText('This file is not an AI model for SkillManager.')
+  await expect(section).toContainText('Included model of')
   await choose(path.join(fixtures, 'toy.skillmodel'))
-  await section.getByRole('button', { name: 'Choose…' }).click()
-  await expect(section).toContainText(/Model of \w+ \d+, 20\d\d/)
+  await section.getByRole('button', { name: 'Choose your own…' }).click()
+  await expect(section).toContainText(/Your own model of \w+ \d+, 20\d\d/)
   await expect(section).toContainText('of 80 harmful ones that the fixed rules miss, it finds 60, and of 400 harmless ones, it wrongly reports 8.')
   await expect(section).toContainText('Has looked at all 5 scanned skills.')
 
@@ -254,11 +277,11 @@ test('uses an AI model that the user chooses, and forgets it again', async () =>
   await expect(win.locator('.tag')).toContainText('Caution')
 
   await win.getByRole('button', { name: /^Settings/ }).click()
-  await section.getByRole('button', { name: 'Remove' }).click()
-  await expect(section).toContainText('No model chosen')
+  await switchAi('Without')
   await win.getByRole('button', { name: /^Skills/ }).click()
   await win.getByRole('tab', { name: /Security/ }).click()
   await expect(win.locator('.tag')).toContainText('Nothing suspicious')
+  await expect(win.locator('.sec-meta')).not.toContainText('AI model')
   await win.getByRole('searchbox').fill('')
 })
 
@@ -276,8 +299,9 @@ test('says when an AI model cannot be used, and keeps working', async () => {
 
   await win.getByRole('button', { name: /^Settings/ }).click()
   const section = win.getByRole('region', { name: 'AI model' })
+  await switchAi('With')
   await choose(file)
-  await section.getByRole('button', { name: 'Choose…' }).click()
+  await section.getByRole('button', { name: 'Choose your own…' }).click()
   await expect(section).toContainText('Has looked at 0 of 5 scanned skills. It could not look at the others; each skill says why.')
   await win.getByRole('button', { name: /^Skills/ }).click()
   await expect(win.locator('.detail')).toContainText('The AI model could not look at this skill:')
@@ -285,8 +309,10 @@ test('says when an AI model cannot be used, and keeps working', async () => {
   await expect(win.locator('.reasons')).toContainText('the AI model has not looked at everything')
 
   await win.getByRole('button', { name: /^Settings/ }).click()
-  await section.getByRole('button', { name: 'Remove' }).click()
-  await expect(section).toContainText('No model chosen')
+  await section.getByRole('button', { name: 'Use the included one' }).click()
+  await expect(section).toContainText('Included model of')
+  await expect(section).toContainText('Has looked at all 5 scanned skills.', { timeout: 60_000 })
+  await switchAi('Without')
 })
 
 test('switches the interface to French', async () => {

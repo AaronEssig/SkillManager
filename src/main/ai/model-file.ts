@@ -30,7 +30,7 @@ export class ModelError extends Error {
 }
 
 export interface ModelFile {
-  info: AiModel
+  info: Omit<AiModel, 'own'>
   layout: Layout
   /** Pieces of a skill that are looked at. */
   limit: number

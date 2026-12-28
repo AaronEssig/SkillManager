@@ -15,6 +15,8 @@ import { makeTree, skillMd } from './helpers'
 
 const MODEL = path.join(import.meta.dirname, '../ai/tests/fixtures/toy.skillmodel')
 const MODEL_ID = parseModel(await fs.readFile(MODEL)).info.id
+/** For tests in which the app comes without a model. */
+const NONE = path.join(import.meta.dirname, 'no.skillmodel')
 
 /** Another valid model: the same one with another id. */
 async function otherModel(): Promise<{ file: string; id: string }> {
@@ -63,6 +65,7 @@ async function setup(deps: Partial<ServiceDeps> = {}): Promise<{ service: SkillM
     cipher: { isAvailable: () => false, encrypt: () => Buffer.alloc(0), decrypt: () => '' },
     check: checkSkill,
     ai,
+    includedModel: NONE,
     emit: (e) => events.push(e),
     ...deps
   })
@@ -96,27 +99,47 @@ const aiOf = async (service: SkillManagerService, skill: Skill): Promise<AiCheck
 describe('AiModelStore', () => {
   it('keeps a copy of the chosen model', async () => {
     const file = path.join(await makeTree({}), 'deep', 'model.skillmodel')
-    const store = new AiModelStore(file)
+    const store = new AiModelStore(file, NONE)
+    const chosen = { file, info: { id: MODEL_ID, own: true } }
     expect(await store.load()).toBeNull()
-    expect(await store.choose(MODEL)).toMatchObject({ id: MODEL_ID })
-    expect(await store.load()).toMatchObject({ id: MODEL_ID })
-    expect(await new AiModelStore(file).load()).toMatchObject({ id: MODEL_ID })
+    await store.choose(MODEL)
+    expect(await store.load()).toMatchObject(chosen)
+    expect(await new AiModelStore(file, NONE).load()).toMatchObject(chosen)
     await store.remove()
     expect(await store.load()).toBeNull()
-    expect(await new AiModelStore(file).load()).toBeNull()
+    expect(await new AiModelStore(file, NONE).load()).toBeNull()
+  })
+
+  it('uses the model that comes with the app until the user chooses one, and goes back to it', async () => {
+    const file = path.join(await makeTree({}), 'model.skillmodel')
+    const other = await otherModel()
+    const store = new AiModelStore(file, MODEL)
+    const included = { file: MODEL, info: { id: MODEL_ID, own: false } }
+    expect(await store.load()).toMatchObject(included)
+    await store.choose(other.file)
+    expect(await store.load()).toMatchObject({ file, info: { id: other.id, own: true } })
+    expect(await new AiModelStore(file, MODEL).load()).toMatchObject({ file, info: { id: other.id, own: true } })
+    await store.remove()
+    expect(await store.load()).toMatchObject(included)
+    expect(await new AiModelStore(file, MODEL).load()).toMatchObject(included)
+  })
+
+  it('uses the model that comes with the app if this version cannot read the chosen one', async () => {
+    const file = path.join(await makeTree({ 'model.skillmodel': 'SKILLAI1 from an older version' }), 'model.skillmodel')
+    expect(await new AiModelStore(file, MODEL).load()).toMatchObject({ file: MODEL, info: { own: false } })
   })
 
   it('keeps the old model if the new file is none', async () => {
-    const store = new AiModelStore(path.join(await makeTree({}), 'model.skillmodel'))
+    const store = new AiModelStore(path.join(await makeTree({}), 'model.skillmodel'), NONE)
     await store.choose(MODEL)
     const wrong = path.join(await makeTree({ 'notes.txt': 'hello' }), 'notes.txt')
     await expect(store.choose(wrong)).rejects.toMatchObject({ code: 'not-a-model' })
     await expect(store.choose(path.join(wrong, 'missing'))).rejects.toThrow()
-    expect(await store.load()).toMatchObject({ id: MODEL_ID })
+    expect(await store.load()).toMatchObject({ info: { id: MODEL_ID } })
   })
 
   it('refuses a model whose vocabulary is broken, although all checksums are right', async () => {
-    const store = new AiModelStore(path.join(await makeTree({}), 'model.skillmodel'))
+    const store = new AiModelStore(path.join(await makeTree({}), 'model.skillmodel'), NONE)
     const data = await fs.readFile(MODEL)
     const begin = 12 + data.readUInt32LE(8)
     const { size, sha256 } = (JSON.parse(data.toString('utf8', 12, begin)) as { parts: { tokenizer: { size: number; sha256: string } } }).parts.tokenizer
@@ -133,11 +156,11 @@ describe('AiModelStore', () => {
     const file = path.join(await makeTree({}), 'model.skillmodel')
     // Reading a folder fails, like a file that a virus scanner holds.
     await fs.mkdir(file)
-    const store = new AiModelStore(file, [1, 1])
+    const store = new AiModelStore(file, MODEL, [1, 1])
     expect(await store.load()).toBeUndefined()
     await fs.rmdir(file)
     await fs.copyFile(MODEL, file)
-    expect(await store.load()).toMatchObject({ id: MODEL_ID })
+    expect(await store.load()).toMatchObject({ file, info: { own: true } })
   })
 })
 
@@ -181,6 +204,80 @@ describe('AI model in the service', () => {
     expect(await service.getAiModel()).toBeNull()
     expect(ai.requests).toEqual([])
     expect(await aiOf(service, skills[0])).toBeUndefined()
+  })
+
+  it('asks the model that comes with the app about all scanned skills', async () => {
+    const { service, ai, skills } = await setup({ includedModel: MODEL })
+    const [calm, odd] = skills
+    await scanned(service, calm)
+    await scanned(service, odd)
+    await service.recheckResults()
+    expect(await service.getAiModel()).toMatchObject({ id: MODEL_ID, own: false })
+    expect(ai.requests.map((r) => r.model)).toEqual([MODEL, MODEL])
+    expect(await aiOf(service, calm)).toMatchObject({ model: MODEL_ID, reported: false })
+    expect(await aiOf(service, odd)).toMatchObject({ model: MODEL_ID, reported: true })
+  })
+
+  it('goes back to the model that comes with the app when the own one is removed', async () => {
+    const { service, ai, skills } = await setup({ includedModel: MODEL })
+    const other = await otherModel()
+    await scanned(service, skills[0])
+    const { answer } = ai
+    ai.answer = () => Promise.resolve({ model: other.id, score: 1, reported: true })
+    expect(await service.setAiModel(other.file)).toEqual({ model: expect.objectContaining({ id: other.id, own: true }) })
+    await service.recheckResults()
+    expect(await aiOf(service, skills[0])).toMatchObject({ model: other.id })
+    ai.answer = answer
+    expect(await service.setAiModel(null)).toEqual({ model: expect.objectContaining({ id: MODEL_ID, own: false }) })
+    await service.recheckResults()
+    expect(ai.requests.at(-1)?.model).toBe(MODEL)
+    expect(await aiOf(service, skills[0])).toMatchObject({ model: MODEL_ID })
+  })
+
+  it('asks nothing while the model is switched off, and forgets its answers', async () => {
+    const { service, ai, skills } = await setup({ includedModel: MODEL })
+    const [calm, odd] = skills
+    await scanned(service, calm)
+    await service.recheckResults()
+    const { closed } = ai
+
+    await service.updateSettings({ useAiModel: false })
+    await scanned(service, odd)
+    await service.recheckResults()
+    for (const result of Object.values(await service.getResults())) expect('ai' in result).toBe(false)
+    expect(ai.requests).toHaveLength(1)
+    // A request that is running ends, and the memory is free again.
+    expect(ai.closed).toBe(closed + 1)
+    // The settings still say which model it would be.
+    expect(await service.getAiModel()).toMatchObject({ id: MODEL_ID })
+
+    await service.updateSettings({ useAiModel: true })
+    await service.recheckResults()
+    for (const skill of skills) expect(await aiOf(service, skill)).toMatchObject({ model: MODEL_ID })
+  })
+
+  it('does not keep an answer that arrives after the model was switched off', async () => {
+    const { service, ai, skills } = await setup({ includedModel: MODEL })
+    for (const s of skills) await scanned(service, s)
+    const { answer } = ai
+    ai.answer = async (r) => {
+      await service.updateSettings({ useAiModel: false })
+      return answer(r)
+    }
+    await service.recheckResults()
+    await service.recheckResults()
+    expect(ai.requests).toHaveLength(1)
+    for (const result of Object.values(await service.getResults())) expect('ai' in result).toBe(false)
+  })
+
+  it('does not disturb the model when something else is set', async () => {
+    const { service, ai, skills } = await setup({ includedModel: MODEL })
+    await scanned(service, skills[0])
+    await service.recheckResults()
+    const { closed } = ai
+    await service.updateSettings({ theme: 'dark', useAiModel: true })
+    expect(ai.closed).toBe(closed)
+    expect(ai.requests).toHaveLength(1)
   })
 
   it('asks a new model about all scanned skills, without a new scan', async () => {
@@ -299,7 +396,7 @@ describe('AI model in the service', () => {
     await fs.rm(file)
     await fs.mkdir(file)
     // As after a new start of the app: nothing is known about the model yet.
-    Object.assign(service, { aiModel: new AiModelStore(file, []) })
+    Object.assign(service, { aiModel: new AiModelStore(file, NONE, []) })
     expect(await service.getAiModel()).toBeNull()
     await service.recheckResults()
     expect(await aiOf(service, skills[0])).toEqual(before)

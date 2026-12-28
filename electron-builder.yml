@@ -8,6 +8,7 @@ directories:
   output: release/${version}
 files:
   - out/**
+  - resources/**
   - package.json
   - LICENSE
   - '!**/*.map'
@@ -20,6 +21,9 @@ extraResources:
     to: licenses/interface.md
   - from: licenses
     to: licenses
+  # What the AI model in the app learned from. This text has to go with it.
+  - from: ai/NOTICE.md
+    to: licenses/ai-model.md
 asar: true
 artifactName: ${productName}-${version}-${os}-${arch}.${ext}
 
