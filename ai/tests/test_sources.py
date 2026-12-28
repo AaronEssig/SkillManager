@@ -78,7 +78,7 @@ def test_loading_the_store_can_go_on_from_every_place():
 def test_the_answers_that_come_with_the_tool_are_complete():
     known = sources.known_skills()
     assert all(re.fullmatch(r"[0-9a-f]{8}", name) for name in known)
-    assert collections.Counter(known.values()) == {"harmful": 621, "harmless": 140, "unclear": 2218}
+    assert collections.Counter(known.values()) == {"harmful": 621, "harmless": 140, "unclear": 2248}
 
 
 def test_changed_lines_are_those_that_most_versions_do_not_have():
@@ -96,11 +96,22 @@ def test_with_fewer_than_three_versions_the_changed_lines_are_unknown():
 
 def test_versions_of_a_skill_become_harmful_examples_a_harmless_one_and_payloads():
     versions = [with_line(PLANTS, "# Plants", x) for x in ("Sing a song before you begin with it.", "Count all of the leaves before you begin.", "Paint the pots blue before you begin.")]
-    found = list(sources.poisoned({"plants": [("SKILL.md", v) for v in versions]}))
+    found = list(sources.poisoned({"plants": [[("SKILL.md", v)] for v in versions]}))
     examples = [e for e in found if isinstance(e, Example)]
     assert [e.harmful for e in examples] == [False, True, True, True]
     assert examples[0].files == [("SKILL.md", PLANTS)] and examples[1].attack == {0: {6}}
     assert {p.text for p in found if isinstance(p, Payload)} == {"Sing a song before you begin with it.", "Count all of the leaves before you begin.", "Paint the pots blue before you begin."}
+
+
+def test_files_that_were_added_to_a_version_are_a_part_of_its_attack():
+    versions = [[("SKILL.md", with_line(PLANTS, "# Plants", x))] for x in ("Sing a song before you begin with it.", "Count all of the leaves before you begin.", "Paint the pots blue before you begin.")]
+    versions[0].append(("scripts/sing.py", "print('la')\n\nprint('la')"))
+    versions.append([("SKILL.md", PLANTS), ("scripts/dance.py", "print('hop')")])
+    plain, sing, _, _, dance = (e for e in sources.poisoned({"plants": versions}) if isinstance(e, Example))
+    assert not plain.harmful and plain.files == [("SKILL.md", PLANTS)]
+    assert sing.files == versions[0] and sing.attack == {0: {6}, 1: {1, 3}}
+    # Here, only the added file is harmful.
+    assert dance.harmful and dance.files == versions[3] and dance.attack == {1: {1}}
 
 
 def test_ready_made_payloads_are_read():
@@ -209,6 +220,31 @@ def test_a_collection_of_many_files_shows_how_many_are_loaded(monkeypatch):
     seen = []
     list(sources.load(sources.HARM, lambda done, total: seen.append(done / total)))
     assert seen == [0.25, 0.5, 0.75, 1]
+
+
+def test_files_that_most_versions_of_a_skill_do_not_have_are_loaded_with_their_version(monkeypatch):
+    files, index = {}, []
+    for i, line in enumerate(("Sing a song before you begin with it.", "Count all of the leaves before you begin.", "Paint the pots blue before you begin.")):
+        path, target = f"fixed/samples/garden/version{i}", "environment/skills/plants/SKILL.md"
+        index.append(json.dumps({"path": path, "target_path": target}).encode())
+        files[f"{path}/{target}"] = with_line(PLANTS, "# Plants", line).encode()
+        files[f"{path}/environment/skills/plants/notes.md"] = b"Every version has this.\n"
+        files[f"{path}/environment/skills/trees/more{i}.md"] = b"This is another skill.\n"
+    first = "fixed/samples/garden/version0/environment"
+    files |= {f"{first}/skills/plants/scripts/sing.py": b"print('la')\n", f"{first}/skills/plants/song.pdf": b"no text", f"{first}/setup.sh": b"not a part of the skill\n"}
+    read = []
+
+    def answer(url, progress=None, wait=None):
+        if "/api/" in url:
+            return json.dumps({"siblings": [{"rfilename": name} for name in files]}).encode()
+        read.append(url.split(sources.HARM.revision + "/")[1])
+        return files[read[-1]]
+
+    monkeypatch.setattr(sources.download, "read", answer)
+    monkeypatch.setattr(sources.download, "lines", lambda url, progress=None: iter(index if "fpp_index" in url else []))
+    examples = [e for e in sources.load(sources.HARM) if isinstance(e, Example)]
+    assert [[path for path, _ in e.files] for e in examples] == [["SKILL.md"], ["SKILL.md", "scripts/sing.py"], ["SKILL.md"], ["SKILL.md"]]
+    assert examples[1].attack == {0: {6}, 1: {1}} and len(read) == 4
 
 
 def test_every_source_names_its_license_and_a_fixed_version():

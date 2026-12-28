@@ -342,15 +342,20 @@ research only and is not used, neither for training nor for measuring. What is
 stored on the disk are numbers, not texts, so that no virus scanner or agent
 trips over the harmful skills.
 
+**Attacks in added files.** SkillHarm has several attacked versions of every
+skill. Often only one sentence in SKILL.md is changed, and the harm is in a
+script or a text that was added. So the tool also loads the files that at most
+half of the versions of a skill have, and takes all their lines for the attack.
+
 **What is held back.** Three quarters of SkillTrustBench are learned from. The
 rest (`benchmark.txt`, 1,049 skills) only serves to measure. Skills that are
 alike are either all in one part or all in the other.
 
 **Whom to believe.** The ClawHub store calls many skills malicious or
 suspicious only because they are about security, and some of its harmless ones
-deceive the user by its own words. `hub.txt` says for 2,979 of them what the
+deceive the user by its own words. `hub.txt` says for 3,009 of them what the
 store's one-line reason really speaks of: harm or deception (621), nothing bad
-(140), or neither clearly (2,218). Nothing is learned from the last group.
+(140), or neither clearly (2,248). Nothing is learned from the last group.
 
 **Interruptions.** Loading and training take about two hours, so both can be
 stopped at any time, also by a power cut, and go on from the last saved place.

@@ -169,12 +169,23 @@ def test_interrupted_loading_goes_on_where_it_was(world, tmp_path, monkeypatch):
     assert (store.source == store.sources.index("hub")).sum() == 20
 
 
-def test_another_version_of_a_collection_is_loaded_again(world, tmp_path, monkeypatch):
+@pytest.mark.parametrize("change", [{"revision": "newer"}, {"edition": 99}])
+def test_another_version_of_a_collection_is_loaded_again(world, tmp_path, monkeypatch, change):
     pipeline.prepare(tmp_path / "work")
     first = len(world)
-    monkeypatch.setattr(pipeline, "COLLECTIONS", (dataclasses.replace(sources.HUB, revision="newer"), *pipeline.COLLECTIONS[1:]))
+    monkeypatch.setattr(pipeline, "COLLECTIONS", (dataclasses.replace(sources.HUB, **change), *pipeline.COLLECTIONS[1:]))
     assert pipeline.to_load(tmp_path / "work") == sources.HUB.size
     pipeline.prepare(tmp_path / "work")
+    assert world[first:] == ["hub"]
+
+
+def test_a_changed_list_of_skills_makes_its_collection_anew(world, tmp_path, monkeypatch):
+    work, read = tmp_path / "work", sources.read_list
+    pipeline.prepare(work)
+    first = len(world)
+    monkeypatch.setattr(sources, "read_list", lambda name: read(name) + ("0123abcd unclear\n" if name == "hub.txt" else ""))
+    assert pipeline.to_load(work) == sources.HUB.size
+    pipeline.prepare(work)
     assert world[first:] == ["hub"]
 
 

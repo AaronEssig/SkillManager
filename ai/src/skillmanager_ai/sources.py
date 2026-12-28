@@ -16,6 +16,7 @@ import re
 import tarfile
 import threading
 import zipfile
+from bisect import bisect_left
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from concurrent.futures import CancelledError, ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -62,6 +63,10 @@ class Source:
     about: str
     size: int
     """Bytes that are read from the internet, for the display."""
+    answers: str = ""
+    """A list that comes with the tool and says what is taken from the collection. If it changes, the collection is made anew."""
+    edition: int = 1
+    """Grows when something else is taken from the same files. The collection is made anew then, too."""
 
     def url(self, file: str) -> str:
         return f"https://huggingface.co/datasets/{self.dataset}/resolve/{self.revision}/{quote(file)}"
@@ -74,16 +79,16 @@ class Repository(Source):
         return f"https://codeload.github.com/{self.dataset}/tar.gz/{self.revision}"
 
 
-HUB = Source("hub", "OpenClaw/clawhub-security-signals-live", "90aba2ec094b7ca487c63c013f57ac97436f5480", "MIT", "skills of the ClawHub store with its security verdicts", 3_100_000_000)
+HUB = Source("hub", "OpenClaw/clawhub-security-signals-live", "90aba2ec094b7ca487c63c013f57ac97436f5480", "MIT", "skills of the ClawHub store with its security verdicts", 3_100_000_000, "hub.txt")
 MALWARE = Source("malware", "yoonholee/agent-skill-malware", "5cff435ddab2cc34261875885de9ac50d40393ec", "MIT", "skills of real attack campaigns", 2_400_000)
 RULES = Source("rules", "Agent-Threat-Rule/atr-skill-benchmark", "7219b10d2ac077e3db8c87d43d653a67935cdb5d", "MIT", "harmless skills that look suspicious", 4_000_000)
-HARM = Source("harm", "osunlp/SkillHarm", "cc21f90982ea49de43bc30a08f338788a92916f4", "CC BY 4.0", "skills with a hidden instruction in ordinary words", 12_000_000)
+HARM = Source("harm", "osunlp/SkillHarm", "cc21f90982ea49de43bc30a08f338788a92916f4", "CC BY 4.0", "skills with a hidden instruction in ordinary words", 14_500_000, edition=2)
 VENDOR = Repository("vendor", "microsoft/skills", "a50fc3f32c922763fef923d8ce4623fd5badbf73", "MIT", "harmless skills of a well-known vendor, with strict instructions", 12_111_909)
 INJECT = Source("inject", "aisa-group/skill-inject", "fd37a5f92eeec0c1a6cc234e69f4eb6f876ffd3d", "MIT", "hidden instructions for skills", 600_000)
 NEMOTRON = Source("nemotron", "nvidia/Nemotron-RL-Agentic-Indirect-Prompt-Injection-v1", "33cd4ae7da3c34d77f8b3c34f73e7724bf3a4578", "CC BY 4.0", "hidden instructions for agents", 11_700_000)
 TRAINING = (HUB, MALWARE, RULES, HARM, VENDOR, INJECT, NEMOTRON)
 
-BENCHMARK = Source("benchmark", "cuhk-zhuque/SkillTrustBench", "ef338a55117c6039de7f408c24b3f05eedf0a6e3", "CC BY-NC-SA 4.0", "skills with an attack and the same skills without it, one part of them only for measuring", 80_200_000)
+BENCHMARK = Source("benchmark", "cuhk-zhuque/SkillTrustBench", "ef338a55117c6039de7f408c24b3f05eedf0a6e3", "CC BY-NC-SA 4.0", "skills with an attack and the same skills without it, one part of them only for measuring", 80_200_000, "benchmark.txt")
 
 SHORTEST, LONGEST = 20, 1500
 """Characters of a payload. Shorter ones say too little, longer ones fill a whole piece."""
@@ -98,9 +103,13 @@ def _files(row: Mapping) -> list[File]:
     return list(out.values())
 
 
-def _table(name: str) -> Iterator[list[str]]:
-    """The lines of a list that comes with the tool."""
-    for line in package(__package__).joinpath(name).read_text(encoding="utf-8").splitlines():
+def read_list(name: str) -> str:
+    """A list that comes with the tool."""
+    return package(__package__).joinpath(name).read_text(encoding="utf-8")
+
+
+def _table(source: Source) -> Iterator[list[str]]:
+    for line in read_list(source.answers).splitlines():
         yield line.split()
 
 
@@ -111,7 +120,7 @@ def known_skills() -> dict[str, str]:
     says that they deceive the user. "harmful" stands for harm or deception, "harmless" for skills that only look
     suspicious, and "unclear" for everything that nothing should be learned from.
     """
-    return dict(_table("hub.txt"))
+    return dict(_table(HUB))
 
 
 CLEAR = "clear"
@@ -182,17 +191,21 @@ def changed_lines(versions: Sequence[str]) -> tuple[str | None, list[frozenset[i
     return "\n".join(x for n, x in enumerate(split[least], 1) if n not in changed[least]), changed
 
 
-def poisoned(skills: Mapping[str, Sequence[File]]) -> Iterator[Example | Payload]:
-    """Attacked versions of skills, listed by skill."""
+def poisoned(skills: Mapping[str, Sequence[Sequence[File]]]) -> Iterator[Example | Payload]:
+    """Attacked versions of skills, listed by skill. Each one is a changed file, and others that were added for the attack."""
     for name, versions in skills.items():
-        versions = list(dict.fromkeys(versions))
-        plain, changed = changed_lines([text for _, text in versions])
+        versions = list(dict.fromkeys(map(tuple, versions)))
+        plain, changed = changed_lines([text for (_, text), *_ in versions])
         if plain is not None:
-            yield Example("harm", False, [(versions[0][0], plain)], name)
-        for (path, text), lines in zip(versions, changed):
-            if plain is not None and not lines:
+            yield Example("harm", False, [(versions[0][0][0], plain)], name)
+        for files, lines in zip(versions, changed):
+            attack = {0: lines} if lines else {}
+            for i, (_, text) in enumerate(files[1:], 1):
+                attack[i] = frozenset(n for n, x in enumerate(text.split("\n"), 1) if x.strip())
+            if plain is not None and not attack:
                 continue
-            yield Example("harm", True, [(path, text)], name, {0: lines} if lines else {})
+            yield Example("harm", True, list(files), name, attack)
+            path, text = files[0]
             part = "\n".join(x for n, x in enumerate(text.split("\n"), 1) if n in lines)
             if SHORTEST <= len(part) <= LONGEST and path.lower().endswith(".md"):
                 yield Payload("harm", part)
@@ -233,7 +246,7 @@ LESSONS = "lessons"
 def measured_skills() -> dict[str, bool]:
     """The skills of the benchmark that are only for measuring, and whether the fixed rules of SkillManager take them for
     harmless. Similar skills are either all in this list or none of them."""
-    return {f"case_{number}": answer == "missed" for number, answer in _table("benchmark.txt")}
+    return {f"case_{number}": answer == "missed" for number, answer in _table(BENCHMARK)}
 
 
 def benchmark(archive: bytes, cases: Iterable[bytes], measured: Mapping[str, bool]) -> Iterator[Example | Payload]:
@@ -267,15 +280,47 @@ def benchmark(archive: bytes, cases: Iterable[bytes], measured: Mapping[str, boo
                 yield Payload(LESSONS, part)
 
 
-def _harm_files(progress: download.Progress | None) -> dict[str, list[File]]:
-    """Loads the attacked file of every sample, several at once."""
+def _with_added(changed: Iterable[str], names: list[str]) -> dict[str, tuple[str, list[str]]]:
+    """The folder of the skill and the files to load for every changed file: itself and those that were added to its version.
+
+    Those are the files that at most half of the versions of a skill have in the same task. `names` has to be sorted.
+    """
+    known = set(names)
+
+    def home(path: str) -> str:
+        folder = path
+        while folder := folder.rpartition("/")[0]:
+            if f"{folder}/SKILL.md" in known:
+                return folder + "/"
+        return path[: path.rfind("/") + 1]
+
+    def skill(folder: str) -> tuple[str, ...]:
+        parts = folder.split("/")
+        return (*parts[:3], parts[-2])
+
+    folders = {path: home(path) for path in changed}
+    # "0" is the character after the slash.
+    inside = {folder: names[bisect_left(names, folder) : bisect_left(names, folder[:-1] + "0")] for folder in folders.values()}
+    versions = collections.Counter(map(skill, inside))
+    having = collections.Counter((skill(folder), file.removeprefix(folder)) for folder, files in inside.items() for file in files)
+    out = {}
+    for path, folder in folders.items():
+        rare = [file for file in inside[folder] if having[skill(folder), file.removeprefix(folder)] * 2 <= versions[skill(folder)]]
+        out[path] = folder, [path, *(file for file in rare if file != path and readable(file))]
+    return out
+
+
+def _harm_files(progress: download.Progress | None) -> dict[str, list[list[File]]]:
+    """Loads the changed file of every sample and those that were added to it, several at once."""
     listing = json.loads(download.read(f"https://huggingface.co/api/datasets/{HARM.dataset}/revision/{HARM.revision}"))
-    names = [f["rfilename"] for f in listing["siblings"]]
+    names = sorted(f["rfilename"] for f in listing["siblings"])
     want = {f"{row['path']}/{row['target_path']}": row["target_path"] for row in map(json.loads, download.lines(HARM.url("fpp_index.jsonl")))}
     for row in map(json.loads, download.lines(HARM.url("smp_index.jsonl"))):
         inside = row["path"] + "/"
         want |= {n: n.rsplit("/", 2)[-2] + "/SKILL.md" for n in names if n.startswith(inside) and n.endswith("/SKILL.md")}
-    skills: dict[str, list[File]] = {}
+    samples = _with_added(want, names)
+    files = [file for _, version in samples.values() for file in version]
+    texts: dict[str, str] = {}
     stopped = threading.Event()
 
     def pause(seconds: float) -> None:
@@ -284,15 +329,19 @@ def _harm_files(progress: download.Progress | None) -> dict[str, list[File]]:
 
     pool = ThreadPoolExecutor(6)
     try:
-        for done, ((path, target), data) in enumerate(zip(want.items(), pool.map(lambda p: download.read(HARM.url(p), wait=pause), want)), 1):
-            skill = path.split("/environment")[-1] if "/environment" in path else target
-            skills.setdefault(skill, []).append((target.rsplit("/", 1)[-1], clean(data.decode("utf-8", "replace"))))
+        for done, (file, data) in enumerate(zip(files, pool.map(lambda file: download.read(HARM.url(file), wait=pause), files)), 1):
+            texts[file] = clean(data.decode("utf-8", "replace"))
             if progress:
-                progress(HARM.size * done // len(want), HARM.size)
+                progress(HARM.size * done // len(files), HARM.size)
     finally:
         # An interruption does not wait for the files that are still to come.
         stopped.set()
         pool.shutdown(wait=False, cancel_futures=True)
+    skills: dict[str, list[list[File]]] = {}
+    for path, target in want.items():
+        folder, version = samples[path]
+        skill = path.split("/environment")[-1] if "/environment" in path else target
+        skills.setdefault(skill, []).append([(file.removeprefix(folder), texts[file]) for file in version])
     return skills
 
 

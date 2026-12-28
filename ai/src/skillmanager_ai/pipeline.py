@@ -62,9 +62,14 @@ class Listener:
     def step(self, name: str) -> Callable[[int, int], None] | None: ...
 
 
-def version(revision: str = "") -> str:
+def version(source: sources.Source | None = None) -> str:
     """Changes when a collection has to be made anew."""
-    return f"2 {revision} {BASE_REVISION} {LAYOUT} {LIMIT}"
+    made = f"2 {source.revision if source else ''} {BASE_REVISION} {LAYOUT} {LIMIT}"
+    if source and source.edition > 1:
+        made += f" {source.edition}"
+    if source and source.answers:
+        made += " " + hashlib.sha256(sources.read_list(source.answers).encode()).hexdigest()
+    return made
 
 
 def to_load(folder: Path) -> int:
@@ -72,8 +77,8 @@ def to_load(folder: Path) -> int:
     size = sum(size for name, (size, _) in BASE_FILES.items() if not (folder / "base" / name).exists())
     for source in COLLECTIONS:
         target = folder / "data" / source.key
-        if not ready(target, version(source.revision)):
-            size += source.size - (saved(target, version(source.revision)) or {"position": 0})["position"]
+        if not ready(target, version(source)):
+            size += source.size - (saved(target, version(source)) or {"position": 0})["position"]
     return size
 
 
@@ -101,8 +106,8 @@ def prepare(folder: Path, listener: Listener = Listener()) -> Data:
     folders = []
     for source in COLLECTIONS:
         target = folder / "data" / source.key
-        if not ready(target, version(source.revision)):
-            with Writer(target, cutter, version(source.revision)) as writer:
+        if not ready(target, version(source)):
+            with Writer(target, cutter, version(source)) as writer:
                 for item in sources.load(source, listener.source(source.dataset, source.size), writer.place):
                     writer.add(item)
         folders.append(target)
